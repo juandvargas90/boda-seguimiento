@@ -578,9 +578,10 @@
     const varios = personasDe(g.codigo).length > 1;                   // ¿Es para varias personas?
     const enlace = enlaceDe(g);                                       // Enlace personal
     if (recordatorio) return `¡Hola ${g.para}! 🤍\n\n` +              // Saludo del recordatorio
-      `Con mucho cariño ${varios ? "les" : "te"} recordamos que ${varios ? "pueden" : "puedes"} confirmar ${varios ? "su" : "tu"} asistencia a nuestro matrimonio hasta el *viernes 4 de diciembre*.\n\n` + // Recordatorio con la fecha límite
+      `Sabemos que diciembre llega con mil cosas y que los días se pasan volando, así que con todo el cariño ${varios ? "les" : "te"} quisimos dar un poquito más de tiempo: ampliamos la confirmación de asistencia hasta el *${C.LIMITE_CONFIRMAR_TEXTO}*. 🗓️\n\n` + // Comprensión y nueva fecha
+      `Para nosotros es muy especial saber si ${varios ? "nos acompañarán" : "nos acompañarás"} ese día, porque ${varios ? "son parte" : "eres parte"} de nuestra historia 💛. Solo ${varios ? "les toma" : "te toma"} un minutico:\n\n` + // Por qué importa
       `🌸 ${varios ? "Su" : "Tu"} invitación:\n${enlace}\n\n` +      // Enlace
-      `¡Gracias!\nAna & Juan 🤍`;                                      // Firma
+      `¡Gracias por tanto cariño!\nAna & Juan 🤍`;                     // Firma
     return `¡Hola ${g.para}! 💌\n\n` +                                // Saludo con el nombre del destinatario
       `*¡Nos casamos!* 💍🤍\n\n` +                                     // La noticia
       `Con muchísima ilusión queremos compartir ${varios ? "con ustedes" : "contigo"} la invitación a uno de los días más felices de nuestras vidas.\n\n` + // Invitación
@@ -589,6 +590,7 @@
       `\n` +                                                           // Espacio antes del siguiente párrafo
       `Nos haría muy ${varios ? "felices que nos acompañaran" : "feliz que nos acompañaras"}.\n\n` + // Deseo
       `🌸 ${varios ? "Abran aquí su" : "Abre aquí tu"} invitación:\n${enlace}\n\n` + // Enlace
+      `🗓️ ${varios ? "Confírmennos" : "Confírmanos"} ${varios ? "su" : "tu"} asistencia antes del *${C.LIMITE_CONFIRMAR_TEXTO}*.\n\n` + // Fecha límite para confirmar
       `¡Estamos contando los días para celebrar juntos! 🥂\n\n` +     // Cierre
       `Con mucho cariño,\nAna & Juan 🤍`;                              // Firma
   }                                                                   // Fin de mensajeWhatsApp
@@ -632,7 +634,7 @@
       `<div class="kpi alerta"><b>${no}</b><span>No asisten</span></div>` + // No
       `<div class="kpi proximo"><b>${P.length - si - no}</b><span>Sin responder</span></div>` + // Pendientes
       `<div class="kpi"><b>${enviados}/${reales.length}</b><span>Mensajes enviados</span></div></div>`; // Envíos
-    h += `<p class="inv-plazo">${faltanDias > 0 ? `Faltan <b>${faltanDias} días</b> para el cierre de confirmaciones (4 de diciembre).` : faltanDias === 0 ? "<b>Hoy</b> cierran las confirmaciones." : "Las confirmaciones ya cerraron."}</p>`; // Plazo
+    h += `<p class="inv-plazo">${faltanDias > 0 ? `Faltan <b>${faltanDias} días</b> para el cierre de confirmaciones (${esc(C.LIMITE_CONFIRMAR_TEXTO)}).` : faltanDias === 0 ? "<b>Hoy</b> cierran las confirmaciones." : "Las confirmaciones ya cerraron."}</p>`; // Plazo
     h += `<div class="filtros-pagos inv-filtros">` +                  // Filtros
       `<label class="filtro"><span>Envía</span><select id="fi-envia"><option value="">Ana y Juan</option>${["Ana", "Juan"].map((n) => `<option${S.finv.envia === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>` + // Quién envía
       `<label class="filtro"><span>Estado</span><select id="fi-estado">${[["", "Todos"], ["pendiente", "Sin enviar"], ["enviado", "Enviado · sin respuesta"], ["respondio", "Respondió"], ["no-asisten", "Con alguien que no asiste"]].map(([v, t]) => `<option value="${v}"${S.finv.estado === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>` + // Estado

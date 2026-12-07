@@ -59,10 +59,10 @@ create policy miembros_gestionan_inv_canciones on public.inv_canciones          
 revoke all on public.inv_grupos, public.inv_personas, public.inv_canciones from anon; -- Visitantes: nada directo
 grant select, insert, update, delete on public.inv_grupos, public.inv_personas, public.inv_canciones to authenticated; -- Con sesión (RLS filtra)
 
--- ---------- Fecha límite para confirmar (4 de diciembre, 11:59 p. m. de Bogotá) ----------
+-- ---------- Fecha límite para confirmar (11 de diciembre, 11:59 p. m. de Bogotá; antes era el 4) ----------
 create or replace function public.inv_limite()            -- Devuelve la fecha límite
 returns timestamptz language sql immutable as $$
-  select timestamptz '2026-12-04 23:59:59-05';             -- Bogotá es UTC-5 todo el año
+  select timestamptz '2026-12-11 23:59:59-05';             -- Bogotá es UTC-5 todo el año
 $$;                                                        -- Fin de la función
 
 -- ---------- Invitación: lo que ve un invitado con su código ----------
