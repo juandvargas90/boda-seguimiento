@@ -578,10 +578,10 @@
     const varios = personasDe(g.codigo).length > 1;                   // ¿Es para varias personas?
     const enlace = enlaceDe(g);                                       // Enlace personal
     if (recordatorio) return `¡Hola ${g.para}! 🤍\n\n` +              // Saludo del recordatorio
-      `Sabemos que diciembre llega con mil cosas y que los días se pasan volando, así que con todo el cariño ${varios ? "les" : "te"} quisimos dar un poquito más de tiempo: ampliamos la confirmación de asistencia hasta el *${C.LIMITE_CONFIRMAR_TEXTO}*. 🗓️\n\n` + // Comprensión y nueva fecha
-      `Para nosotros es muy especial saber si ${varios ? "nos acompañarán" : "nos acompañarás"} ese día, porque ${varios ? "son parte" : "eres parte"} de nuestra historia 💛. Solo ${varios ? "les toma" : "te toma"} un minutico:\n\n` + // Por qué importa
+      `Estamos contando los días para el 30 de enero, y en esa cuenta ${varios ? "ustedes ocupan" : "tú ocupas"} un lugar muy especial. 💛\n\n` + // Lugar especial
+      `Por eso ${varios ? "les" : "te"} dimos un poquito más de tiempo: hasta el *${C.LIMITE_CONFIRMAR_TEXTO}* ${varios ? "pueden confirmarnos su" : "puedes confirmarnos tu"} asistencia, desde la tarjeta _"¿Nos acompañas?"_ de ${varios ? "su" : "tu"} invitación.\n\n` + // Nueva fecha y dónde confirmar
       `🌸 ${varios ? "Su" : "Tu"} invitación:\n${enlace}\n\n` +      // Enlace
-      `¡Gracias por tanto cariño!\nAna & Juan 🤍`;                     // Firma
+      `Con todo el amor,\nAna & Juan 🤍`;                              // Firma
     return `¡Hola ${g.para}! 💌\n\n` +                                // Saludo con el nombre del destinatario
       `*¡Nos casamos!* 💍🤍\n\n` +                                     // La noticia
       `Con muchísima ilusión queremos compartir ${varios ? "con ustedes" : "contigo"} la invitación a uno de los días más felices de nuestras vidas.\n\n` + // Invitación
