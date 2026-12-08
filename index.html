@@ -17,7 +17,7 @@
   <!-- Fuentes del Save the Date: Cormorant Garamond (títulos) y Tenor Sans (etiquetas) -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Tenor+Sans&display=swap" rel="stylesheet">
   <!-- Hoja de estilos propia -->
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
   <!-- ===== Pantalla de ingreso (se oculta al iniciar sesión) ===== -->
@@ -97,6 +97,7 @@
       <button class="pestana" data-vista="lista" role="tab">Lista</button>
       <button class="pestana" data-vista="cronograma" role="tab">Cronograma</button>
       <button class="pestana" data-vista="pagos" role="tab">Pagos</button>
+      <button class="pestana" data-vista="inventario" role="tab">Inventario</button>
       <button class="pestana" data-vista="invitados" role="tab">Invitados</button>
       <button class="pestana" data-vista="canciones" role="tab">Canciones</button>
     </nav>
@@ -180,6 +181,17 @@
           <button type="button" id="btn-pago-tarea" class="btn">＋ Registrar pago</button>
           <!-- Nota: por qué no se puede registrar (tarea nueva) -->
           <p id="pagos-tarea-nota" class="sub"></p>
+        </div>
+        <!-- Artículos del inventario ligados a esta tarea -->
+        <div class="ancho pagos-tarea">
+          <!-- Título con cuántos están recibidos -->
+          <span class="checklist-titulo">Artículos del inventario <small id="art-tarea-estado"></small></span>
+          <!-- Lista de artículos -->
+          <div id="art-tarea-lista"></div>
+          <!-- Botón para agregar un artículo ya ligado a la tarea -->
+          <button type="button" id="btn-art-tarea" class="btn">＋ Agregar artículo</button>
+          <!-- Nota: por qué no se puede agregar (tarea nueva) -->
+          <p id="art-tarea-nota" class="sub"></p>
         </div>
         <!-- Observaciones (ancho completo, varias líneas) -->
         <label class="ancho">Observaciones<textarea name="observaciones" rows="3"></textarea></label>
@@ -276,6 +288,100 @@
     </form>
   </dialog>
 
+  <!-- ===== Ventana para crear o editar un artículo del inventario ===== -->
+  <dialog id="modal-articulo" class="modal">
+    <!-- Formulario del artículo -->
+    <form id="form-articulo" method="dialog">
+      <!-- Cabecera -->
+      <header class="modal-cabecera">
+        <!-- Título dinámico -->
+        <h2 id="art-titulo">Nuevo artículo</h2>
+        <!-- Cerrar -->
+        <button type="button" class="btn-link" data-cerrar-art aria-label="Cerrar">✕</button>
+      </header>
+      <!-- Campos -->
+      <div class="modal-cuerpo">
+        <!-- Nombre del artículo -->
+        <label class="ancho">Artículo<input name="nombre" required maxlength="160" placeholder="Ej.: Lazos para sillas"></label>
+        <!-- Cantidad -->
+        <label>Cantidad<input name="cantidad" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+        <!-- Estado -->
+        <label>Estado<select name="estado"></select></label>
+        <!-- Categoría (los mismos grupos de las tareas) -->
+        <label>Categoría<select name="categoria"></select></label>
+        <!-- Tarea relacionada -->
+        <label>Tarea relacionada<select name="tarea_id"></select></label>
+        <!-- Tienda o proveedor -->
+        <label>Tienda o proveedor<input name="proveedor"></label>
+        <!-- Fecha de compra -->
+        <label>Fecha de compra<input name="fecha_compra" type="date"></label>
+        <!-- Presupuesto -->
+        <label>Presupuesto (COP, total)<input name="valor_estimado" type="text" inputmode="numeric" class="campo-dinero" placeholder="Ej.: 150.000"></label>
+        <!-- Precio real -->
+        <label>Precio pagado (COP, total)<input name="valor_real" type="text" inputmode="numeric" class="campo-dinero" placeholder="Ej.: 132.000"></label>
+        <!-- Quién lo compró -->
+        <label>Lo compró<input name="comprado_por" list="lista-personas-inv" placeholder="Juan, Ana…"></label>
+        <!-- Quién lo guarda -->
+        <label>Lo guarda<input name="guarda" list="lista-personas-inv" placeholder="Juan, Ana, Monte Carlo…"></label>
+        <!-- Bloque: llevar a la Hacienda -->
+        <div class="ancho bloque-art">
+          <!-- Título -->
+          <span class="checklist-titulo">Día de la boda · Hacienda La Victoria</span>
+          <!-- ¿Hay que llevarlo? -->
+          <label class="inv-check"><input type="checkbox" name="llevar"> Hay que llevarlo a la Hacienda</label>
+          <!-- Detalles (se muestran si se marca la casilla) -->
+          <div id="art-llevar-detalle" class="art-sub-campos">
+            <!-- Quién lo lleva -->
+            <label>Lo lleva<input name="lleva" list="lista-personas-inv"></label>
+            <!-- Qué día -->
+            <label>Día<select name="dia_llevar"></select></label>
+            <!-- Ya entregado -->
+            <label class="inv-check ancho"><input type="checkbox" name="entregado"> Ya se entregó en la Hacienda o al wedding planner</label>
+          </div>
+        </div>
+        <!-- Bloque: después de la boda -->
+        <div class="ancho bloque-art">
+          <!-- Título -->
+          <span class="checklist-titulo">Después de la boda</span>
+          <div class="art-sub-campos">
+            <!-- Destino -->
+            <label>Qué pasa con él<select name="destino"></select></label>
+            <!-- Ya hecho -->
+            <label class="inv-check"><input type="checkbox" name="destino_hecho"> Ya se hizo</label>
+          </div>
+        </div>
+        <!-- Notas -->
+        <label class="ancho">Notas (garantía, talla, color…)<textarea name="notas" rows="2"></textarea></label>
+        <!-- Fotos y facturas -->
+        <div class="ancho adjuntos">
+          <!-- Título con la cantidad -->
+          <span class="checklist-titulo">Foto o factura <small id="art-adjuntos-estado"></small></span>
+          <!-- Miniaturas -->
+          <div id="art-adjuntos-lista" class="adjuntos-lista"></div>
+          <!-- Botón para tomar o elegir fotos -->
+          <label id="art-adjuntos-boton" class="btn btn-adjuntar">＋ Tomar foto o elegir archivo<input type="file" id="art-adjuntos-input" accept="image/*,application/pdf" multiple hidden></label>
+          <!-- Nota de progreso -->
+          <p id="art-adjuntos-nota" class="sub"></p>
+        </div>
+        <!-- Última modificación -->
+        <p id="art-meta" class="modal-meta ancho"></p>
+      </div>
+      <!-- Botones -->
+      <footer class="modal-pie">
+        <!-- Eliminar (solo al editar; dos toques) -->
+        <button type="button" id="btn-art-eliminar" class="btn btn-peligro">Eliminar</button>
+        <!-- Espaciador -->
+        <span class="espacio"></span>
+        <!-- Cancelar -->
+        <button type="button" class="btn" data-cerrar-art>Cancelar</button>
+        <!-- Guardar -->
+        <button type="submit" class="btn btn-primario">Guardar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Personas sugeridas para el inventario (quién compra, guarda o lleva) -->
+  <datalist id="lista-personas-inv"></datalist>
   <!-- Lista de categorías sugeridas para el campo Categoría -->
   <datalist id="lista-categorias"></datalist>
   <!-- Aviso breve tipo "Guardado" -->
@@ -284,10 +390,10 @@
   <!-- Librería oficial de Supabase (cliente JavaScript v2) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <!-- Configuración (URL y llave de Supabase, fecha, grupos) -->
-  <script src="config.js?v=14"></script>
+  <script src="config.js?v=15"></script>
   <!-- Datos iniciales para el modo demostración -->
   <script src="datos-iniciales.js?v=14"></script>
   <!-- Lógica de la aplicación -->
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

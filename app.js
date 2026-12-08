@@ -21,14 +21,21 @@
     cli: null,                                                        // Cliente de Supabase
     usuario: null,                                                    // Usuario con sesión iniciada
     inv: { grupos: [], personas: [], canciones: [], error: null },    // Invitados, confirmaciones y canciones
-    finv: { envia: "", estado: "", texto: "" }                        // Filtros de la vista de invitados
+    finv: { envia: "", estado: "", texto: "" },                       // Filtros de la vista de invitados
+    art: { items: [], error: null },                                  // Artículos del inventario de compras
+    fart: { modo: "articulos", texto: "", estado: "", categoria: "", persona: "" } // Modo y filtros del inventario
   };                                                                  // Fin del estado
   const CAMPOS = ["codigo", "grupo", "categoria", "tarea", "responsable", "lider", "prioridad", "fecha_limite", "estado", // Campos editables…
     "proveedor", "valor_total", "fecha_proximo_pago", "proximo_paso", "depende_de", "observaciones", "checklist"]; // …que se envían a la base de datos
   const ETIQUETAS = { tarea: "nombre", grupo: "grupo", categoria: "categoría", responsable: "responsable", lider: "líder", // Nombres legibles de campos…
     prioridad: "prioridad", fecha_limite: "fecha límite", estado: "estado", proveedor: "proveedor", valor_total: "valor total", // …para describir…
     valor_abonado: "abono", fecha_proximo_pago: "próximo pago", proximo_paso: "próximo paso", depende_de: "dependencias",     // …los cambios…
-    observaciones: "observaciones", codigo: "código", checklist: "checklist", adjuntos: "fotos y archivos" };                                                                        // …en el historial
+    observaciones: "observaciones", codigo: "código", checklist: "checklist", adjuntos: "fotos y archivos", // …de tareas…
+    nombre: "nombre", cantidad: "cantidad", tarea_id: "tarea", fecha_compra: "fecha de compra", valor_estimado: "presupuesto", valor_real: "precio", // …y de artículos
+    comprado_por: "quién lo compró", guarda: "quién lo guarda", llevar: "llevar a la Hacienda", lleva: "quién lo lleva", dia_llevar: "día", entregado: "entregado", // …del inventario…
+    destino: "después de la boda", destino_hecho: "destino listo", notas: "notas" };                                                                         // …en el historial                                                                        // …en el historial
+  const CAMPOS_ART = ["nombre", "cantidad", "categoria", "tarea_id", "estado", "proveedor", "fecha_compra", "valor_estimado", "valor_real", // Campos editables del artículo…
+    "comprado_por", "guarda", "llevar", "lleva", "dia_llevar", "entregado", "destino", "destino_hecho", "notas"]; // …que se envían a la base de datos
   const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]; // Meses abreviados
 
   // ---------- Utilidades ----------
@@ -106,6 +113,17 @@
       try { localStorage.setItem(CLAVE + "-pagos", JSON.stringify(pagos)); localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* sin almacenamiento */ } // Guarda
     };                                                                // Fin de recalcular
     const persistir = () => { try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* sin almacenamiento */ } }; // Guarda si se puede
+    let arts = null;                                                  // Artículos de demostración
+    try { arts = JSON.parse(localStorage.getItem(CLAVE + "-inventario")); } catch (e) { arts = null; } // Intenta leer los guardados
+    if (!Array.isArray(arts)) {                                       // Si no hay, crea unos de ejemplo
+      const idDe = (c) => (datos.find((t) => t.codigo === c) || {}).id || null; // Id de una tarea por código
+      arts = [                                                        // Ejemplos
+        { id: 1, nombre: "Lazos para sillas", cantidad: 120, categoria: "Recepción y ambientación", tarea_id: idDe("F-01"), estado: "Recibido", proveedor: "Tienda de telas", fecha_compra: "2026-11-20", valor_estimado: 300000, valor_real: 276000, comprado_por: "Ana", guarda: "Ana", llevar: true, lleva: "Juan", dia_llevar: "2027-01-29", entregado: false, destino: "Se vende", destino_hecho: false, notas: "Color salvia", adjuntos: [] },
+        { id: 2, nombre: "Libro de firmas", cantidad: 1, categoria: "Recepción y ambientación", tarea_id: null, estado: "Comprado", proveedor: "Papelería", fecha_compra: "2026-12-01", valor_estimado: 80000, valor_real: 95000, comprado_por: "Juan", guarda: "Juan", llevar: true, lleva: "Juan", dia_llevar: "2027-01-30", entregado: false, destino: "Recuerdo", destino_hecho: false, notas: null, adjuntos: [] },
+        { id: 3, nombre: "Gemelos", cantidad: 1, categoria: "Vestuario y arreglo – Juan", tarea_id: null, estado: "Por comprar", proveedor: null, fecha_compra: null, valor_estimado: 150000, valor_real: null, comprado_por: null, guarda: null, llevar: false, lleva: null, dia_llevar: null, entregado: false, destino: null, destino_hecho: false, notas: null, adjuntos: [] }
+      ];                                                              // Fin de ejemplos
+    }                                                                 // Fin de artículos de demostración
+    const guardarArts = () => { try { localStorage.setItem(CLAVE + "-inventario", JSON.stringify(arts)); } catch (e) { /* sin almacenamiento */ } }; // Guarda si se puede
     const invDemo = {                                                 // Invitados ficticios para probar la vista
       grupos: [                                                       // Grupos (un mensaje cada uno)
         { codigo: "demo01", para: "Ana y Juan", envia: "Juan", celular: "573000000000", orden: 0, es_prueba: true, enviado_en: null, respondido_en: null }, // Prueba
@@ -164,7 +182,19 @@
       async eliminarPago(p) { pagos = pagos.filter((x) => x.id !== p.id); recalcular(); }, // Elimina y recalcula
       async listarInvitados() { return invDemo; },                   // Invitados de demostración
       async marcarEnviado(codigo, enviado) { const g = invDemo.grupos.find((x) => x.codigo === codigo); g.enviado_en = enviado ? new Date().toISOString() : null; g.enviado_por = enviado ? "demo" : null; }, // Marca en memoria
-      escucharInvitados() { /* en demo no hay otros usuarios */ }    // Sin tiempo real
+      escucharInvitados() { /* en demo no hay otros usuarios */ },   // Sin tiempo real
+      async listarInventario() { return arts.map((a) => ({ ...a })); }, // Artículos de demostración
+      async guardarArticulo(a) {                                      // Crea o edita un artículo
+        const ahora = new Date().toISOString();                       // Momento actual
+        if (a.id) { const i = arts.findIndex((x) => x.id === a.id); arts[i] = { ...arts[i], ...a, actualizado_en: ahora, actualizado_por: "demo" }; hist.unshift({ tarea_codigo: "INV", tarea_titulo: a.nombre, accion: "actualizó en el inventario", usuario: "demo", fecha: ahora }); } // Edita
+        else { a.id = Math.max(0, ...arts.map((x) => x.id)) + 1; arts.push({ adjuntos: [], ...a, creado_en: ahora, actualizado_en: ahora, actualizado_por: "demo" }); hist.unshift({ tarea_codigo: "INV", tarea_titulo: a.nombre, accion: "agregó al inventario", usuario: "demo", fecha: ahora }); } // Crea
+        guardarArts();                                                // Guarda en el navegador
+        return { ...arts.find((x) => x.id === a.id) };                // Devuelve el artículo
+      },                                                              // Fin de guardarArticulo
+      async eliminarArticulo(a) { arts = arts.filter((x) => x.id !== a.id); guardarArts(); }, // Elimina
+      async adjuntarArticulo() { throw new Error("Las fotos solo funcionan en la página publicada"); }, // Sin almacenamiento en demo
+      async quitarAdjuntoArticulo() { throw new Error("Las fotos solo funcionan en la página publicada"); }, // Sin almacenamiento en demo
+      escucharInventario() { /* en demo no hay otros usuarios */ }   // Sin tiempo real
     };                                                                // Fin de métodos
   }                                                                   // Fin de apiDemo
 
@@ -290,7 +320,59 @@
           .on("postgres_changes", { event: "*", schema: "public", table: "inv_personas" }, alCambiar)  // Confirmaciones
           .on("postgres_changes", { event: "*", schema: "public", table: "inv_canciones" }, alCambiar) // Canciones nuevas
           .subscribe();                                               // Activa la suscripción
-      }                                                               // Fin de escucharInvitados
+      },                                                              // Fin de escucharInvitados
+      async listarInventario() {                                      // Trae todos los artículos
+        const { data, error } = await cli.from("inventario").select("*").order("nombre"); // Consulta
+        if (error) throw error;                                       // Propaga el error
+        return data;                                                  // Devuelve las filas
+      },                                                              // Fin de listarInventario
+      async guardarArticulo(a, original) {                            // Crea o edita (solo los campos cambiados)
+        const filaArt = (x) => { const f = {}; CAMPOS_ART.forEach((k) => { f[k] = typeof x[k] === "boolean" ? x[k] : vacioANulo(x[k]); }); return f; }; // Campos editables
+        let datos = filaArt(a);                                       // Por defecto, todos
+        if (a.id && original) {                                       // En edición…
+          const antes = filaArt(original), nuevo = filaArt(a);        // …compara con cómo estaba
+          datos = {};                                                 // Solo lo que cambió
+          CAMPOS_ART.forEach((k) => { if (String(nuevo[k] ?? "") !== String(antes[k] ?? "")) datos[k] = nuevo[k]; }); // Campo por campo
+          if (!Object.keys(datos).length) return a;                   // Nada cambió
+        }                                                             // Así no se pisan cambios de la otra persona
+        const consulta = a.id ? cli.from("inventario").update(datos).eq("id", a.id) : cli.from("inventario").insert(datos); // Edita o crea
+        const { data, error } = await consulta.select().single();     // Ejecuta
+        if (error) throw error;                                       // Propaga el error
+        return data;                                                  // Devuelve la fila
+      },                                                              // Fin de guardarArticulo
+      async eliminarArticulo(a) {                                     // Elimina un artículo y sus fotos
+        const { error } = await cli.from("inventario").delete().eq("id", a.id); // Borra la fila
+        if (error) throw error;                                       // Propaga el error
+        const rutas = adjuntosDe(a).map((x) => x.ruta);               // Sus archivos
+        if (rutas.length) await cli.storage.from("adjuntos").remove(rutas); // Los borra del almacenamiento
+      },                                                              // Fin de eliminarArticulo
+      async adjuntarArticulo(a, archivo) {                            // Sube una foto o factura al artículo
+        const ext = ((archivo.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg"); // Extensión limpia
+        const ruta = `inventario/${a.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`; // Ruta única: carpeta por artículo
+        const { error: e1 } = await cli.storage.from("adjuntos").upload(ruta, archivo, { contentType: archivo.type, upsert: false }); // Sube
+        if (e1) throw e1;                                             // Propaga el error
+        const nuevo = { ruta, nombre: archivo.name, tipo: archivo.type, tamano: archivo.size, subido_por: S.usuario ? S.usuario.email : null, fecha: new Date().toISOString() }; // Datos del archivo
+        const { data: actual, error: e2 } = await cli.from("inventario").select("adjuntos").eq("id", a.id).single(); // Lista actual
+        if (e2) { await cli.storage.from("adjuntos").remove([ruta]); throw e2; } // Si falla, deshace
+        const listaNueva = [...adjuntosDe(actual), nuevo];            // Agrega al final
+        const { error: e3 } = await cli.from("inventario").update({ adjuntos: listaNueva }).eq("id", a.id); // Guarda la lista
+        if (e3) { await cli.storage.from("adjuntos").remove([ruta]); throw e3; } // Si falla, deshace
+        return listaNueva;                                            // Devuelve la lista
+      },                                                              // Fin de adjuntarArticulo
+      async quitarAdjuntoArticulo(a, ruta) {                          // Quita una foto del artículo
+        const { data: actual, error: e1 } = await cli.from("inventario").select("adjuntos").eq("id", a.id).single(); // Lista actual
+        if (e1) throw e1;                                             // Propaga el error
+        const listaNueva = adjuntosDe(actual).filter((x) => x.ruta !== ruta); // Sin ese archivo
+        const { error: e2 } = await cli.from("inventario").update({ adjuntos: listaNueva }).eq("id", a.id); // Guarda
+        if (e2) throw e2;                                             // Propaga el error
+        await cli.storage.from("adjuntos").remove([ruta]);            // Borra el archivo
+        return listaNueva;                                            // Devuelve la lista
+      },                                                              // Fin de quitarAdjuntoArticulo
+      escucharInventario(alCambiar) {                                 // Tiempo real del inventario (canal aparte)
+        cli.channel("cambios-inventario")                             // Canal propio
+          .on("postgres_changes", { event: "*", schema: "public", table: "inventario" }, alCambiar) // Cualquier cambio
+          .subscribe();                                               // Activa la suscripción
+      }                                                               // Fin de escucharInventario
     };                                                                // Fin de métodos
   }                                                                   // Fin de apiSupabase
 
@@ -309,6 +391,11 @@
     } catch (e) {                                                     // Si las tablas aún no existen u otro error
       S.inv = { grupos: [], personas: [], canciones: [], error: e.message || String(e) }; // Guarda el error para mostrarlo en la vista
     }                                                                 // Fin del try de invitados
+    try {                                                             // Inventario por separado: si falla, lo demás igual se ve
+      S.art = { items: await S.api.listarInventario(), error: null }; // Artículos
+    } catch (e) {                                                     // Si la tabla aún no existe u otro error
+      S.art = { items: [], error: e.message || String(e) };           // Guarda el error para mostrarlo
+    }                                                                 // Fin del try del inventario
     render();                                                         // Redibuja
   }                                                                   // Fin de cargar
 
@@ -433,7 +520,7 @@
       `<span class="codigo">${esc(t.codigo)} · ${esc(t.categoria || t.grupo)}</span>` + // Código y categoría
       `<div class="titulo">${esc(t.tarea)}</div>` +                   // Nombre
       `<div class="meta"><span class="chip">${esc(t.responsable)}</span>${chipFecha(t)}` + // Responsable y fecha
-      `${t.prioridad === "Alta" ? `<span class="chip alta">Alta</span>` : ""}${chipChecklist(t)}${chipAdjuntos(t)}${chipBloqueo(t)}</div>` + // Prioridad y bloqueo
+      `${t.prioridad === "Alta" ? `<span class="chip alta">Alta</span>` : ""}${chipChecklist(t)}${chipAdjuntos(t)}${chipInventario(t)}${chipBloqueo(t)}</div>` + // Prioridad y bloqueo
       `${t.proximo_paso ? `<div class="paso">→ ${esc(t.proximo_paso)}</div>` : ""}` + // Próximo paso
       `<div class="mover"><select data-mover="${t.id}" aria-label="Cambiar estado">${C.ESTADOS.map((e) => `<option${e === t.estado ? " selected" : ""}>${esc(e)}</option>`).join("")}</select></div>` + // Selector (celular)
       `</article>`;                                                   // Cierra la tarjeta
@@ -450,7 +537,7 @@
       h += `<table class="tabla"><thead><tr><th>Código</th><th>Tarea</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th><th>Prioridad</th></tr></thead><tbody>`; // Encabezados
       h += G.map((t) => `<tr data-id="${t.id}">` +                    // Fila clicable
         `<td class="codigo">${esc(t.codigo)}</td>` +                  // Código
-        `<td><b>${esc(t.tarea)}</b><span class="sub">${esc(t.categoria || "")}${t.proximo_paso ? " · → " + esc(t.proximo_paso) : ""}</span>${chipChecklist(t)}${chipAdjuntos(t)}${chipBloqueo(t)}</td>` + // Nombre, categoría, próximo paso y checklist
+        `<td><b>${esc(t.tarea)}</b><span class="sub">${esc(t.categoria || "")}${t.proximo_paso ? " · → " + esc(t.proximo_paso) : ""}</span>${chipChecklist(t)}${chipAdjuntos(t)}${chipInventario(t)}${chipBloqueo(t)}</td>` + // Nombre, categoría, próximo paso y checklist
         `<td data-l="Responsable">${esc(t.responsable)}${t.lider ? `<span class="sub">lidera ${esc(t.lider)}</span>` : ""}</td>` + // Responsable y líder
         `<td data-l="Fecha">${chipFecha(t)}</td>` +                   // Fecha con semáforo
         `<td data-l="Estado">${chipEstado(t.estado)}</td>` +          // Estado
@@ -506,6 +593,8 @@
       `<div class="kpi ok"><b style="font-size:26px">${fmtCOP(pag)}</b><span>Pagado (${S.pagos.length} pagos)</span></div>` + // Pagado
       `<div class="kpi alerta"><b style="font-size:26px">${fmtCOP(sal)}</b><span>Saldo pendiente</span></div>` + // Saldo
       `<div class="kpi"><b>${tot ? Math.round((pag / tot) * 100) : 0}%</b><span>Pagado del total</span></div></div>`; // Porcentaje
+    const compras = sumar(activosArt(S.art.items), "valor_real");    // Compras del inventario (van aparte)
+    if (compras) h += `<p class="inv-plazo">Además, las compras del <a href="#" data-ir-presupuesto-inv>Inventario</a> suman <b>${fmtCOP(compras)}</b> (no están incluidas en estos totales).</p>`; // Nota con enlace
     h += `<div class="acciones-pagos"><button class="btn btn-primario" id="btn-nuevo-pago">＋ Registrar pago</button><button class="btn" id="btn-csv-pagos">Descargar pagos (Excel)</button></div>`; // Acciones
 
     h += `<div class="dos-columnas"><div>`;                           // Columna izquierda
@@ -563,6 +652,170 @@
     try { Object.assign(urlsAdjuntos, await S.api.urls(faltan)); } catch (e) { /* se queda sin enlace */ } // Pide los enlaces
     links.forEach((a) => { const u = urlsAdjuntos[a.dataset.comprobante]; if (u) { a.href = u; a.target = "_blank"; a.rel = "noopener"; } }); // Los asigna
   }                                                                   // Fin de enlazarComprobantes
+
+  // ---------- Vista: Inventario de compras ----------
+  const LISTO_ART = ["Recibido", "En el lugar"];                      // Estados en los que el artículo ya está en nuestras manos
+  const activosArt = (l) => l.filter((a) => a.estado !== "Devuelto"); // Sin los devueltos
+  const artsDe = (id) => S.art.items.filter((a) => String(a.tarea_id) === String(id)); // Artículos de una tarea
+  const artDe = (id) => S.art.items.find((a) => String(a.id) === String(id)); // Artículo por id
+  const chipArt = (e) => `<span class="chip art-${clase(e)}">${esc(e)}</span>`; // Etiqueta de estado del artículo
+  const sumar = (l, k) => l.reduce((s, a) => s + Number(a[k] || 0), 0); // Suma un campo de dinero
+  const nombreDia = (f) => { const d = C.DIAS_LLEVAR.find(([v]) => v === f); return d ? d[1] : (f ? fmtFecha(f) : "Día por definir"); }; // "Viernes 29 de enero"
+  const personasInv = () => [...new Set(C.PERSONAS_INVENTARIO.concat(S.art.items.flatMap((a) => [a.comprado_por, a.guarda, a.lleva])).filter(Boolean))]; // Personas conocidas
+  function chipInventario(t) {                                        // Etiqueta "🛍 2/3" en tareas con artículos
+    const l = activosArt(artsDe(t.id));                               // Artículos vigentes de la tarea
+    if (!l.length) return "";                                         // Sin artículos, sin etiqueta
+    const r = l.filter((a) => LISTO_ART.includes(a.estado)).length;   // Ya recibidos
+    return `<span class="chip${r === l.length ? " terminado" : ""}" title="Artículos del inventario recibidos">🛍 ${r}/${l.length}</span>`; // Verde si están todos
+  }                                                                   // Fin de chipInventario
+
+  function artFiltrados() {                                           // Artículos según los filtros
+    const f = S.fart, q = f.texto.trim().toLowerCase();               // Filtros y texto buscado
+    return S.art.items.filter((a) =>                                  // Filtra
+      (!f.estado || a.estado === f.estado) &&                         // Por estado
+      (!f.categoria || (a.categoria || "") === f.categoria) &&         // Por categoría
+      (!f.persona || [a.comprado_por, a.guarda, a.lleva].includes(f.persona)) && // Por persona (compró, guarda o lleva)
+      (!q || [a.nombre, a.proveedor, a.notas, a.categoria, a.comprado_por, a.guarda, a.lleva, (tareaDe(a.tarea_id) || {}).codigo] // Campos donde buscar
+        .some((v) => String(v || "").toLowerCase().includes(q))))     // Coincide en alguno
+      .sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), "es")); // Orden alfabético
+  }                                                                   // Fin de artFiltrados
+
+  function vistaInventario() {                                        // Inventario: resumen, modos y filtros
+    if (S.art.error) return `<p class="vacio">Aún no está creada la tabla del inventario en Supabase (ejecuta <b>09_inventario.sql</b> en el SQL Editor). Detalle: ${esc(S.art.error)}</p>`; // Falta la base
+    const A = activosArt(S.art.items);                                // Artículos vigentes
+    const porComprar = A.filter((a) => a.estado === "Por comprar").length; // Aún sin comprar
+    const porRecibir = A.filter((a) => a.estado === "Comprado").length; // Comprados que no han llegado
+    const llevar = A.filter((a) => a.llevar), entregados = llevar.filter((a) => a.entregado).length; // Para la Hacienda
+    const f = S.fart;                                                 // Filtros activos
+    let h = `<div class="kpis">` +                                    // Indicadores
+      `<div class="kpi"><b>${A.length}</b><span>Artículos</span></div>` + // Total
+      `<div class="kpi ok"><b style="font-size:26px">${fmtCOP(sumar(A, "valor_real"))}</b><span>Gastado</span></div>` + // Gastado
+      `<div class="kpi proximo"><b>${porComprar + porRecibir}</b><span>Faltan por recibir (${porComprar} sin comprar)</span></div>` + // Pendientes
+      `<div class="kpi"><b>${entregados}/${llevar.length}</b><span>Entregados en la Hacienda</span></div></div>`; // Hacienda
+    const modos = [["articulos", "Artículos"], ["presupuesto", "Presupuesto"], ["hacienda", `Llevar a la Hacienda${llevar.length ? ` (${llevar.length})` : ""}`], ["despues", "Después de la boda"]]; // Modos de la vista
+    h += `<div class="modos-inv" role="tablist">${modos.map(([v, t]) => `<button class="modo-inv${f.modo === v ? " activo" : ""}" data-modo-inv="${v}">${esc(t)}</button>`).join("")}</div>`; // Selector de modo
+    if (f.modo !== "presupuesto") {                                   // El presupuesto es general, sin filtros
+      const sel = (id, actual, opciones, todos) => `<select id="${id}"><option value="">${todos}</option>${opciones.map((o) => `<option${o === actual ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`; // Selector con su opción "todos"
+      h += `<div class="filtros-pagos inv-filtros">` +                // Filtros
+        `<label class="filtro"><span>Buscar</span><input id="fa-texto" type="search" placeholder="Artículo, tienda, nota…" value="${esc(f.texto)}"></label>` + // Búsqueda
+        `<label class="filtro"><span>Estado</span>${sel("fa-estado", f.estado, C.ESTADOS_INVENTARIO, "Todos")}</label>` + // Estado
+        `<label class="filtro"><span>Categoría</span>${sel("fa-categoria", f.categoria, Object.values(C.GRUPOS), "Todas")}</label>` + // Categoría
+        `<label class="filtro"><span>Persona</span>${sel("fa-persona", f.persona, personasInv(), "Todas")}</label>` + // Quién compró, guarda o lleva
+        `<button class="btn-link" id="fa-limpiar">Limpiar</button><button class="btn" id="btn-csv-inventario">Descargar (Excel)</button></div>`; // Limpiar y descargar
+    }                                                                 // Fin de filtros
+    h += `<div id="art-contenido">${htmlInventario()}</div>`;         // Contenido del modo
+    return h;                                                         // Devuelve el HTML
+  }                                                                   // Fin de vistaInventario
+
+  function htmlInventario() {                                         // Contenido según el modo
+    if (!S.art.items.length) return `<p class="vacio">Aún no hay artículos. Toca <b>＋ Nuevo artículo</b> para agregar el primero (desde el celular puedes tomarle foto a la factura).</p>`; // Vacío
+    return { articulos: htmlArticulos, presupuesto: htmlPresupuestoInv, hacienda: htmlHacienda, despues: htmlDespues }[S.fart.modo](); // Dibuja el modo
+  }                                                                   // Fin de htmlInventario
+
+  function htmlArticulos() {                                          // Tabla de artículos por categoría
+    const L = artFiltrados();                                         // Artículos visibles
+    let h = `<p class="sub">${L.length} de ${S.art.items.length} artículos</p>`; // Conteo
+    const cats = [...Object.values(C.GRUPOS), ""];                    // Categorías en orden (y sin categoría al final)
+    cats.forEach((c) => {                                             // Por categoría
+      const G = L.filter((a) => (a.categoria || "") === c || (c === "" && a.categoria && !cats.includes(a.categoria))); // Artículos de la categoría
+      if (!G.length) return;                                          // Omite vacías
+      h += `<div class="grupo-bloque"><h3>${esc(c || "Sin categoría")}<small>${G.length} · ${fmtCOP(sumar(activosArt(G), "valor_real"))}</small></h3>`; // Título con total
+      h += `<table class="tabla"><thead><tr><th>Artículo</th><th class="num">Cant.</th><th>Estado</th><th class="num">Precio</th><th>Lo guarda</th><th>Tarea</th></tr></thead><tbody>`; // Encabezados
+      h += G.map((a) => { const t = tareaDe(a.tarea_id); const n = adjuntosDe(a).length; return `<tr data-art="${a.id}">` + // Fila clicable
+        `<td><b>${esc(a.nombre)}</b><span class="sub">${[a.proveedor, a.fecha_compra ? fmtFecha(a.fecha_compra) : "", a.llevar ? "🚚 Hacienda" : "", n ? "📎 " + n : ""].filter(Boolean).map(esc).join(" · ")}</span></td>` + // Nombre y detalles
+        `<td data-l="Cantidad" class="num">${esc(a.cantidad)}</td><td data-l="Estado">${chipArt(a.estado)}</td>` + // Cantidad y estado
+        `<td data-l="Precio" class="num">${fmtCOP(a.valor_real)}${a.valor_estimado ? `<span class="sub">presup. ${fmtCOP(a.valor_estimado)}</span>` : ""}</td>` + // Precio y presupuesto
+        `<td data-l="Lo guarda">${esc(a.guarda || "—")}</td><td data-l="Tarea">${t ? `<span class="codigo">${esc(t.codigo)}</span>` : "—"}</td></tr>`; }).join(""); // Quién guarda y tarea
+      h += `</tbody></table></div>`;                                  // Cierra la tabla
+    });                                                               // Fin de categorías
+    if (!L.length) h += `<p class="vacio">Ningún artículo coincide con los filtros.</p>`; // Sin resultados
+    return h;                                                         // Devuelve el HTML
+  }                                                                   // Fin de htmlArticulos
+
+  function htmlPresupuestoInv() {                                     // Presupuesto contra gastado por categoría
+    const A = activosArt(S.art.items);                                // Artículos vigentes
+    const fila = (nombre, G, pie) => {                                // Una fila de la tabla
+      const pres = sumar(G, "valor_estimado"), gas = sumar(G, "valor_real"); // Presupuesto y gastado
+      const falta = sumar(G.filter((a) => a.estado === "Por comprar"), "valor_estimado"); // Lo que falta comprar (según presupuesto)
+      const dif = gas + falta - pres;                                 // Proyección contra presupuesto
+      const td = (l, v, extra) => `<td data-l="${l}" class="num${extra || ""}">${v}</td>`; // Celda numérica
+      return `<tr${pie ? "" : ` data-filtrar-cat="${esc(nombre)}"`}><td>${pie ? "Total" : `<b>${esc(nombre)}</b>`}<span class="sub">${G.length} artículo${G.length === 1 ? "" : "s"}</span></td>` + // Categoría
+        td("Presupuesto", fmtCOP(pres)) + td("Gastado", fmtCOP(gas)) + td("Falta comprar", fmtCOP(falta)) + // Montos
+        td("Diferencia", pres ? (dif > 0 ? `+${fmtCOP(dif)}` : dif < 0 ? `−${fmtCOP(-dif)}` : "$0") : "–", pres && dif ? (dif > 0 ? " sobre" : " bajo") : "") + `</tr>`; // Diferencia
+    };                                                                // Fin de fila
+    const cats = [...new Set(A.map((a) => a.categoria || "Sin categoría"))].sort((x, y) => { const o = Object.values(C.GRUPOS); return (o.indexOf(x) + 1 || 99) - (o.indexOf(y) + 1 || 99); }); // Categorías con artículos, en orden
+    let h = `<p class="inv-plazo">La <b>diferencia</b> compara lo gastado más lo que falta por comprar contra el presupuesto. Rojo: nos pasamos; verde: vamos por debajo. Estas compras van aparte de los pagos a proveedores de la pestaña Pagos.</p>`; // Explicación
+    h += `<table class="tabla tabla-presupuesto"><thead><tr><th>Categoría</th><th class="num">Presupuesto</th><th class="num">Gastado</th><th class="num">Falta comprar</th><th class="num">Diferencia</th></tr></thead><tbody>`; // Encabezados
+    h += cats.map((c) => fila(c, A.filter((a) => (a.categoria || "Sin categoría") === c))).join(""); // Filas
+    h += `</tbody><tfoot>${fila("Total", A, true)}</tfoot></table>`;  // Totales
+    return h;                                                         // Devuelve el HTML
+  }                                                                   // Fin de htmlPresupuestoInv
+
+  function filaCheck(a, attr, marcado, detalle) {                     // Renglón con casilla (Hacienda y después de la boda)
+    return `<div class="art-check${marcado ? " hecho" : ""}">` +       // Contenedor
+      (attr ? `<input type="checkbox" ${attr}="${a.id}" ${marcado ? "checked" : ""} aria-label="Marcar ${esc(a.nombre)}">` : `<span class="art-check-vacio"></span>`) + // Casilla (o espacio)
+      `<div class="texto" data-art="${a.id}"><b>${esc(a.nombre)}</b>${a.cantidad > 1 ? ` ×${esc(a.cantidad)}` : ""}<span class="sub">${detalle}</span></div>${chipArt(a.estado)}</div>`; // Nombre, detalle y estado
+  }                                                                   // Fin de filaCheck
+
+  function htmlHacienda() {                                           // Checklist de lo que se lleva a la Hacienda
+    const L = activosArt(artFiltrados()).filter((a) => a.llevar);     // Artículos que se llevan
+    if (!L.length) return `<p class="vacio">Nada por ahora. En cada artículo marca <b>Hay que llevarlo a la Hacienda</b> para que aparezca en esta lista.</p>`; // Vacío
+    let h = `<p class="inv-plazo">Marca la casilla cuando el artículo quede entregado en la Hacienda La Victoria o en manos de Monte Carlo.</p>`; // Instrucción
+    const diasLlevar = [...C.DIAS_LLEVAR.map(([v]) => v), ""];              // Días en orden (y sin día al final)
+    diasLlevar.forEach((d) => {                                       // Por día
+      const G = L.filter((a) => (a.dia_llevar || "") === d || (d === "" && a.dia_llevar && !diasLlevar.includes(a.dia_llevar))); // Artículos de ese día
+      if (!G.length) return;                                          // Omite días vacíos
+      const ok = G.filter((a) => a.entregado).length;                 // Entregados
+      h += `<div class="grupo-bloque"><h3>${esc(nombreDia(d))}<small>${ok} de ${G.length} entregados</small></h3>`; // Título del día
+      h += `<div class="barra barra-sola"><i class="b-listo" style="width:${(ok / G.length) * 100}%"></i></div>`; // Avance
+      h += G.sort((x, y) => Number(x.entregado) - Number(y.entregado) || String(x.lleva || "").localeCompare(String(y.lleva || ""))) // Pendientes primero, por quién lleva
+        .map((a) => filaCheck(a, "data-entregar", a.entregado, `Lo lleva ${esc(a.lleva || "por definir")}${a.guarda ? " · lo guarda " + esc(a.guarda) : ""}${a.notas ? " · " + esc(a.notas) : ""}`)).join(""); // Renglones
+      h += `</div>`;                                                  // Cierra el día
+    });                                                               // Fin de días
+    return h;                                                         // Devuelve el HTML
+  }                                                                   // Fin de htmlHacienda
+
+  function htmlDespues() {                                            // Qué pasa con cada cosa después de la boda
+    const L = artFiltrados().filter((a) => a.estado !== "Devuelto" || a.destino); // Artículos que siguen con nosotros (o ya con destino)
+    let h = `<p class="inv-plazo">Define qué pasa con cada artículo cuando termine la boda y márcalo cuando esté hecho.</p>`; // Instrucción
+    C.DESTINOS.forEach((d) => {                                       // Por destino
+      const G = L.filter((a) => a.destino === d);                     // Artículos con ese destino
+      if (!G.length) return;                                          // Omite vacíos
+      const ok = G.filter((a) => a.destino_hecho).length;             // Ya hechos
+      h += `<div class="grupo-bloque"><h3>${esc(d)}<small>${ok} de ${G.length} listos</small></h3>` + // Título
+        G.map((a) => filaCheck(a, "data-destino-hecho", a.destino_hecho, `${a.guarda ? "Lo guarda " + esc(a.guarda) : "Sin responsable"}${a.proveedor ? " · " + esc(a.proveedor) : ""}`)).join("") + `</div>`; // Renglones
+    });                                                               // Fin de destinos
+    const sin = L.filter((a) => !a.destino);                          // Sin destino definido
+    if (sin.length) h += `<div class="grupo-bloque"><h3>Por definir<small>${sin.length} artículo${sin.length === 1 ? "" : "s"}</small></h3>` + sin.map((a) => filaCheck(a, "", false, "Toca para elegir qué pasa con él")).join("") + `</div>`; // Pendientes de decidir
+    return h;                                                         // Devuelve el HTML
+  }                                                                   // Fin de htmlDespues
+
+  function descargarCSVInventario() {                                 // Descarga los artículos filtrados para Excel
+    const filas = [["articulo", "cantidad", "categoria", "estado", "tarea", "proveedor", "fecha_compra", "presupuesto", "precio", "compro", "guarda", "llevar_hacienda", "lleva", "dia", "entregado", "despues", "despues_hecho", "notas", "adjuntos"]]; // Encabezado
+    artFiltrados().forEach((a) => filas.push([a.nombre, a.cantidad, a.categoria, a.estado, (tareaDe(a.tarea_id) || {}).codigo, a.proveedor, a.fecha_compra, a.valor_estimado, a.valor_real, a.comprado_por, a.guarda, a.llevar ? "sí" : "", a.lleva, a.dia_llevar, a.entregado ? "sí" : "", a.destino, a.destino_hecho ? "sí" : "", a.notas, adjuntosDe(a).length || ""])); // Filas
+    descargarArchivo("boda_inventario", filas);                       // Descarga
+  }                                                                   // Fin de descargarCSVInventario
+
+  async function marcarArticulo(id, cambios) {                        // Cambio rápido desde las casillas
+    const a = artDe(id);                                              // Artículo
+    if (!a) return;                                                   // Ya no existe
+    const nuevo = { ...a, ...cambios };                               // Versión con el cambio
+    try {                                                             // Intenta guardar
+      await S.api.guardarArticulo(nuevo, a);                          // Guarda solo lo que cambió
+      aviso("Guardado");                                              // Confirma
+      await cargar();                                                 // Recarga
+      revisarCierreTarea(nuevo);                                      // ¿Ya se puede cerrar la tarea?
+    } catch (e) { aviso("No se pudo guardar: " + (e.message || e)); render(); } // Avisa y redibuja como estaba
+  }                                                                   // Fin de marcarArticulo
+
+  function revisarCierreTarea(a) {                                    // Ofrece cerrar la tarea cuando ya llegó todo
+    if (!a || !a.tarea_id || !LISTO_ART.includes(a.estado)) return;   // Solo artículos recibidos y con tarea
+    const t = tareaDe(a.tarea_id);                                    // Tarea relacionada
+    if (!t || t.estado === "Terminado") return;                       // Ya está cerrada
+    const l = activosArt(artsDe(t.id));                               // Sus artículos vigentes
+    if (!l.length || !l.every((x) => LISTO_ART.includes(x.estado))) return; // Aún falta alguno
+    if (window.confirm(`Ya están recibidos todos los artículos de ${t.codigo} · ${t.tarea}.\n\n¿Marcar la tarea como Terminada?`)) cambiarEstado(t.id, "Terminado"); // Pregunta y cierra
+  }                                                                   // Fin de revisarCierreTarea
 
   // ---------- Dibujo general ----------
   // ---------- Invitados ----------
@@ -684,16 +937,18 @@
     descargarArchivo("boda_canciones", [["cancion", "artista", "veces", "sugerida_por"]].concat(cancionesAgrupadas().map((c) => [c.cancion, c.artista, c.quienes.length, c.quienes.join(", ")]))); // Descarga
   }                                                                   // Fin de descargarCSVCanciones
 
-  const VISTAS = { inicio: vistaInicio, tablero: vistaTablero, lista: vistaLista, cronograma: vistaCronograma, pagos: vistaPagos, invitados: vistaInvitados, canciones: vistaCanciones }; // Mapa vista → función
+  const VISTAS = { inicio: vistaInicio, tablero: vistaTablero, lista: vistaLista, cronograma: vistaCronograma, pagos: vistaPagos, inventario: vistaInventario, invitados: vistaInvitados, canciones: vistaCanciones }; // Mapa vista → función
   function render() {                                                 // Redibuja la vista activa
     const d = dias(C.FECHA_BODA);                                     // Días a la boda
     $("#dias-faltan").textContent = d > 0 ? d : (d === 0 ? "¡Hoy!" : "💍"); // Contador
     $("#filtros").hidden = !["tablero", "lista", "cronograma"].includes(S.vista); // Filtros solo en estas vistas
     $("#btn-nueva").hidden = ["invitados", "canciones"].includes(S.vista); // Sin "Nueva tarea" en invitados y canciones
+    $("#btn-nueva").textContent = S.vista === "inventario" ? "＋ Nuevo artículo" : "＋ Nueva tarea"; // En inventario, crea artículos
+    $("#btn-nueva").setAttribute("aria-label", $("#btn-nueva").textContent.slice(2)); // Nombre accesible
     $("#lista-categorias").innerHTML = [...new Set(S.tareas.map((t) => t.categoria).filter(Boolean))].sort().map((c) => `<option value="${esc(c)}">`).join(""); // Sugerencias de categoría
     $("#vista").innerHTML = VISTAS[S.vista]();                        // Dibuja la vista
     if (S.vista === "pagos") enlazarComprobantes($("#vista"));        // Enlaces a comprobantes de pago
-    if ($("#modal").open && S.editando) dibujarPagosTarea();          // Si hay una tarea abierta, refresca sus pagos
+    if ($("#modal").open && S.editando) { dibujarPagosTarea(); dibujarArticulosTarea(); } // Si hay una tarea abierta, refresca sus pagos y artículos
     document.querySelectorAll(".pestana").forEach((b) => b.classList.toggle("activa", b.dataset.vista === S.vista)); // Marca la pestaña activa
   }                                                                   // Fin de render
 
@@ -740,6 +995,7 @@
     dibujarChecklist();                                               // Dibuja los ítems
     dibujarAdjuntos();                                                // Dibuja fotos y archivos
     dibujarPagosTarea();                                              // Dibuja los pagos de la tarea
+    dibujarArticulosTarea();                                          // Dibuja los artículos del inventario de la tarea
     $("#modal-titulo").textContent = t ? `${t.codigo} · Editar tarea` : "Nueva tarea"; // Título
     $("#btn-eliminar").hidden = !t;                                   // Eliminar solo al editar
     $("#confirmar-eliminar").hidden = true;                           // Oculta la confirmación
@@ -899,6 +1155,162 @@
     if (f) abrirPago(S.pagos.find((x) => String(x.id) === f.dataset.pagoTarea)); // Lo edita
   });                                                                 // Fin de clic
 
+  // ---------- Artículos del inventario dentro de la tarea ----------
+  function dibujarArticulosTarea() {                                  // Lista de artículos en el modal de la tarea
+    const t = S.editando;                                             // Tarea abierta
+    const l = t ? artsDe(t.id) : [];                                  // Sus artículos
+    const act = activosArt(l), r = act.filter((a) => LISTO_ART.includes(a.estado)).length; // Vigentes y recibidos
+    $("#btn-art-tarea").disabled = !t || !!S.art.error;               // Solo tareas guardadas y con la tabla creada
+    $("#art-tarea-nota").textContent = !t ? "Guarda la tarea primero para poder agregar artículos." : S.art.error ? "Falta crear la tabla del inventario en Supabase." : ""; // Explica por qué no se puede
+    $("#art-tarea-estado").textContent = act.length ? `${r} de ${act.length} recibidos` : ""; // Avance
+    $("#art-tarea-lista").innerHTML = l.map((a) =>                    // Un renglón por artículo
+      `<div class="pago-fila" data-art-tarea="${a.id}"><b>${esc(a.nombre)}</b>${a.cantidad > 1 ? `<span>×${esc(a.cantidad)}</span>` : ""}${chipArt(a.estado)}` + // Nombre, cantidad y estado
+      `<span class="sub">${[a.valor_real ? fmtCOP(a.valor_real) : "", a.guarda ? "guarda " + a.guarda : ""].filter(Boolean).map(esc).join(" · ")}</span></div>` // Precio y quién guarda
+    ).join("");                                                       // Une los renglones
+  }                                                                   // Fin de dibujarArticulosTarea
+  $("#btn-art-tarea").addEventListener("click", () => { if (S.editando) abrirArticulo(null, { tarea_id: S.editando.id, categoria: S.editando.grupo }); }); // Nuevo artículo ligado a la tarea
+  $("#art-tarea-lista").addEventListener("click", (ev) => {           // Clic en un artículo de la tarea
+    const f = ev.target.closest("[data-art-tarea]");                  // Renglón tocado
+    if (f) abrirArticulo(artDe(f.dataset.artTarea));                  // Lo abre
+  });                                                                 // Fin de clic
+
+  // ---------- Ventana del artículo ----------
+  const formArt = $("#form-articulo");                                // Formulario del artículo
+  let artEditando = null;                                             // Artículo abierto (null = nuevo)
+  let artPendientes = [];                                             // Fotos elegidas antes de guardar un artículo nuevo
+  const opciones = (vacio, lista) => (vacio !== null ? `<option value="">${esc(vacio)}</option>` : "") + lista.map((o) => Array.isArray(o) ? `<option value="${esc(o[0])}">${esc(o[1])}</option>` : `<option>${esc(o)}</option>`).join(""); // Opciones de un selector
+
+  function abrirArticulo(a, porDefecto) {                             // Abre la ventana para crear o editar un artículo
+    artEditando = a || null;                                          // Guarda cuál se edita
+    artPendientes = [];                                               // Sin fotos pendientes
+    formArt.reset();                                                  // Limpia el formulario
+    const el = formArt.elements;                                      // Atajo a los campos
+    el.estado.innerHTML = opciones(null, C.ESTADOS_INVENTARIO);       // Estados
+    el.categoria.innerHTML = opciones("Sin categoría", Object.values(C.GRUPOS)); // Categorías (los grupos)
+    el.tarea_id.innerHTML = opciones("Sin tarea", S.tareas.slice().sort((x, y) => x.codigo.localeCompare(y.codigo)).map((t) => [t.id, `${t.codigo} · ${t.tarea}`])); // Tareas
+    el.dia_llevar.innerHTML = opciones("Por definir", C.DIAS_LLEVAR); // Días para llevar
+    el.destino.innerHTML = opciones("Por definir", C.DESTINOS);       // Destinos
+    $("#lista-personas-inv").innerHTML = personasInv().map((p) => `<option value="${esc(p)}">`).join(""); // Sugerencias de personas
+    const b = a || { cantidad: 1, estado: "Por comprar", comprado_por: S.usuario ? nombreDe(S.usuario.email) : "", ...(porDefecto || {}) }; // Valores por defecto
+    CAMPOS_ART.forEach((k) => { const c = el[k]; if (!c) return; if (c.type === "checkbox") c.checked = !!b[k]; else c.value = b[k] ?? ""; }); // Llena cada campo
+    ["valor_estimado", "valor_real"].forEach((k) => { el[k].value = conPuntos(b[k]); }); // Montos con puntos de miles
+    $("#art-llevar-detalle").hidden = !b.llevar;                      // Detalles de la Hacienda solo si se lleva
+    $("#art-titulo").textContent = a ? "Editar artículo" : "Nuevo artículo"; // Título
+    const bEl = $("#btn-art-eliminar");                               // Botón eliminar
+    bEl.hidden = !a; bEl.dataset.confirmar = ""; bEl.textContent = "Eliminar"; // Solo al editar
+    $("#art-meta").textContent = a && a.actualizado_en ? `Última modificación: ${nombreDe(a.actualizado_por)} · ${new Date(a.actualizado_en).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}` : ""; // Última modificación
+    dibujarAdjuntosArt();                                             // Fotos y facturas
+    $("#modal-articulo").showModal();                                 // Muestra la ventana
+    if (!a) el.nombre.focus();                                        // Cursor en el nombre para escribir rápido
+  }                                                                   // Fin de abrirArticulo
+
+  formArt.addEventListener("input", (ev) => {                         // Formato del dinero mientras se escribe
+    if (ev.target.classList.contains("campo-dinero")) ev.target.value = conPuntos(aPesos(ev.target.value)); // Puntos de miles
+  });                                                                 // Fin del formato
+  formArt.addEventListener("change", (ev) => {                        // Cambios que ajustan otros campos
+    const el = formArt.elements;                                      // Atajo
+    if (ev.target.name === "llevar") $("#art-llevar-detalle").hidden = !ev.target.checked; // Muestra u oculta los detalles de la Hacienda
+    if (ev.target.name === "estado" && ev.target.value !== "Por comprar" && !el.fecha_compra.value) el.fecha_compra.value = hoyISO(); // Al comprarlo, pone la fecha de hoy
+    if (ev.target.name === "entregado" && ev.target.checked) el.estado.value = "En el lugar"; // Entregado = ya está en el lugar
+  });                                                                 // Fin de cambios
+
+  async function dibujarAdjuntosArt() {                               // Miniaturas del artículo
+    const a = artEditando;                                            // Artículo abierto
+    const lista = adjuntosDe(a);                                      // Fotos ya subidas
+    const input = $("#art-adjuntos-input");                           // Selector de archivos
+    input.disabled = DEMO;                                            // En demo no hay almacenamiento
+    $("#art-adjuntos-boton").classList.toggle("deshabilitado", input.disabled); // Aspecto inactivo
+    $("#art-adjuntos-nota").textContent = DEMO ? "Las fotos solo funcionan en la página publicada." : artPendientes.length ? "Se subirán al guardar." : ""; // Nota
+    $("#art-adjuntos-estado").textContent = lista.length + artPendientes.length ? String(lista.length + artPendientes.length) : ""; // Cantidad
+    const cont = $("#art-adjuntos-lista");                            // Contenedor
+    const ficha = (cuerpo, quitar) => `<div class="adjunto">${cuerpo}<button type="button" class="adjunto-quitar" ${quitar} aria-label="Quitar archivo">✕</button></div>`; // Ficha con botón quitar
+    cont.innerHTML = lista.map((x) => ficha(`<a data-abrir="${esc(x.ruta)}" href="#" title="${esc(x.nombre)}">${/^image\//.test(x.tipo || "") ? `<img alt="${esc(x.nombre)}" data-foto="${esc(x.ruta)}">` : `<span class="adjunto-doc">📄<small>${esc(x.nombre)}</small></span>`}</a>`, `data-quitar-adj="${esc(x.ruta)}"`)).join("") + // Subidas
+      artPendientes.map((f, i) => ficha(/^image\//.test(f.type) ? `<img alt="${esc(f.name)}" src="${URL.createObjectURL(f)}">` : `<span class="adjunto-doc">📄<small>${esc(f.name)}</small></span>`, `data-quitar-pend="${i}"`)).join(""); // Pendientes
+    const faltan = lista.map((x) => x.ruta).filter((r) => !urlsAdjuntos[r]); // Enlaces que faltan
+    try { Object.assign(urlsAdjuntos, await S.api.urls(faltan)); } catch (e) { /* sin miniatura */ } // Los pide
+    cont.querySelectorAll("[data-foto]").forEach((img) => { const u = urlsAdjuntos[img.dataset.foto]; if (u) img.src = u; }); // Miniaturas
+    cont.querySelectorAll("[data-abrir]").forEach((x) => { const u = urlsAdjuntos[x.dataset.abrir]; if (u) { x.href = u; x.target = "_blank"; x.rel = "noopener"; } }); // Ver en grande
+  }                                                                   // Fin de dibujarAdjuntosArt
+
+  async function subirArticulo(a, archivos) {                         // Sube fotos a un artículo ya guardado
+    let listaNueva = adjuntosDe(a);                                   // Lista actual
+    for (let i = 0; i < archivos.length; i++) {                       // Una por una
+      $("#art-adjuntos-nota").textContent = `Subiendo ${i + 1} de ${archivos.length}…`; // Progreso
+      try {                                                           // Intenta subir
+        const archivo = await comprimir(archivos[i]);                 // Comprime si es foto
+        if (archivo.size > LIMITE_MB * 1024 * 1024) throw new Error(`"${archivo.name}" pesa más de ${LIMITE_MB} MB`); // Demasiado grande
+        listaNueva = await S.api.adjuntarArticulo(a, archivo);        // Sube y guarda la lista
+        a.adjuntos = listaNueva;                                      // La refleja en el artículo
+      } catch (e) { aviso("No se pudo subir: " + (e.message || e)); } // Avisa si falla
+    }                                                                 // Fin del ciclo
+    return listaNueva;                                                // Devuelve la lista final
+  }                                                                   // Fin de subirArticulo
+
+  $("#art-adjuntos-input").addEventListener("change", async (ev) => { // Al elegir o tomar fotos
+    const archivos = [...ev.target.files];                            // Archivos elegidos
+    ev.target.value = "";                                             // Permite elegir el mismo otra vez
+    if (!archivos.length) return;                                     // Nada que hacer
+    if (!artEditando) { artPendientes.push(...archivos); return dibujarAdjuntosArt(); } // Artículo nuevo: se suben al guardar
+    await subirArticulo(artEditando, archivos);                       // Sube de una vez
+    const x = artDe(artEditando.id); if (x) x.adjuntos = artEditando.adjuntos; // Actualiza la lista general
+    dibujarAdjuntosArt();                                             // Redibuja
+    aviso(archivos.length > 1 ? "Archivos agregados" : "Archivo agregado"); // Confirma
+  });                                                                 // Fin de elegir archivos
+
+  $("#art-adjuntos-lista").addEventListener("click", async (ev) => {  // Clics en las miniaturas
+    const abrir = ev.target.closest("[data-abrir]");                  // ¿Tocó una miniatura?
+    if (abrir && abrir.getAttribute("href") === "#") { ev.preventDefault(); aviso("Cargando el archivo, intenta de nuevo en un momento"); return; } // Aún no listo
+    const p = ev.target.closest("[data-quitar-pend]");                // ¿Quitar una pendiente?
+    if (p) { artPendientes.splice(Number(p.dataset.quitarPend), 1); return dibujarAdjuntosArt(); } // La quita sin preguntar (no se ha subido)
+    const b = ev.target.closest("[data-quitar-adj]");                 // ¿Quitar una subida?
+    if (!b) return;                                                   // Nada más
+    if (!b.dataset.confirmar) { b.dataset.confirmar = "1"; b.textContent = "¿Quitar?"; b.classList.add("confirmar"); return; } // Primer toque: confirma
+    try {                                                             // Segundo toque: quita
+      artEditando.adjuntos = await S.api.quitarAdjuntoArticulo(artEditando, b.dataset.quitarAdj); // Quita en la base
+      const x = artDe(artEditando.id); if (x) x.adjuntos = artEditando.adjuntos; // Actualiza la lista general
+      dibujarAdjuntosArt();                                           // Redibuja
+      aviso("Archivo quitado");                                       // Confirma
+    } catch (e) { aviso("No se pudo quitar: " + (e.message || e)); }  // Avisa si falla
+  });                                                                 // Fin de clics en miniaturas
+
+  formArt.addEventListener("submit", async (ev) => {                  // Guardar el artículo
+    ev.preventDefault();                                              // Evita el cierre automático
+    const boton = formArt.querySelector("[type=submit]");             // Botón guardar
+    if (boton.disabled) return;                                       // Evita doble envío
+    const el = formArt.elements;                                      // Atajo
+    const a = { ...(artEditando || {}) };                             // Parte del original (o vacío)
+    CAMPOS_ART.forEach((k) => { const c = el[k]; if (!c) return; a[k] = c.type === "checkbox" ? c.checked : vacioANulo(c.value.trim()); }); // Lee cada campo
+    a.cantidad = Math.max(1, parseInt(el.cantidad.value, 10) || 1);   // Cantidad entera, mínimo 1
+    a.valor_estimado = aPesos(el.valor_estimado.value);               // Presupuesto en pesos
+    a.valor_real = aPesos(el.valor_real.value);                       // Precio en pesos
+    a.tarea_id = el.tarea_id.value ? Number(el.tarea_id.value) : null; // Tarea (número o vacío)
+    if (!a.nombre) return aviso("Escribe qué artículo es");           // Validación
+    boton.disabled = true;                                            // Bloquea el botón
+    try {                                                             // Intenta guardar
+      const guardado = await S.api.guardarArticulo(a, artEditando);   // Guarda solo lo que cambió
+      if (!artEditando && artPendientes.length && guardado && guardado.id) await subirArticulo(guardado, artPendientes); // Sube las fotos del artículo nuevo
+      $("#modal-articulo").close();                                   // Cierra la ventana
+      aviso(artEditando ? "Artículo actualizado" : `"${a.nombre}" agregado al inventario`); // Confirma
+      await cargar();                                                 // Recarga
+      revisarCierreTarea(a);                                          // ¿Ya se puede cerrar la tarea?
+    } catch (e) {                                                     // Si falla
+      aviso("No se pudo guardar: " + (e.message || e));               // Avisa
+    } finally {                                                       // Siempre
+      boton.disabled = false;                                         // Libera el botón
+    }                                                                 // Fin del try
+  });                                                                 // Fin de guardar
+  $("#btn-art-eliminar").addEventListener("click", async (ev) => {    // Eliminar artículo (dos toques)
+    const b = ev.currentTarget;                                       // Botón
+    if (!b.dataset.confirmar) { b.dataset.confirmar = "1"; b.textContent = "¿Seguro? Toca de nuevo"; return; } // Primer toque
+    try {                                                             // Segundo toque
+      await S.api.eliminarArticulo(artEditando);                      // Elimina en la base
+      $("#modal-articulo").close();                                   // Cierra
+      aviso("Artículo eliminado");                                    // Confirma
+      await cargar();                                                 // Recarga
+    } catch (e) { aviso("No se pudo eliminar: " + (e.message || e)); } // Avisa si falla
+  });                                                                 // Fin de eliminar
+  document.querySelectorAll("[data-cerrar-art]").forEach((b) => b.addEventListener("click", () => $("#modal-articulo").close())); // Botones de cerrar
+
   // ---------- Ventana de pago ----------
   const formPago = $("#form-pago");                                   // Formulario del pago
   let pagoEditando = null;                                            // Pago abierto (null = nuevo)
@@ -1053,6 +1465,16 @@
     if (ev.target.closest("#btn-csv-pagos")) return descargarCSVPagos(); // Descargar pagos
     if (ev.target.closest("#btn-csv-invitados")) return descargarCSVInvitados(); // Descargar invitados
     if (ev.target.closest("#btn-csv-canciones")) return descargarCSVCanciones(); // Descargar canciones
+    if (ev.target.closest("#btn-csv-inventario")) return descargarCSVInventario(); // Descargar inventario
+    const modo = ev.target.closest("[data-modo-inv]");               // Selector de modo del inventario
+    if (modo) { S.fart.modo = modo.dataset.modoInv; return render(); } // Cambia de modo
+    if (ev.target.closest("#fa-limpiar")) { Object.assign(S.fart, { texto: "", estado: "", categoria: "", persona: "" }); return render(); } // Limpia filtros del inventario
+    if (ev.target.closest("[data-ir-presupuesto-inv]")) { ev.preventDefault(); S.fart.modo = "presupuesto"; return irA("inventario"); } // Desde Pagos al presupuesto del inventario
+    const fc = ev.target.closest("[data-filtrar-cat]");              // Fila de categoría en el presupuesto
+    if (fc) { Object.assign(S.fart, { modo: "articulos", categoria: fc.dataset.filtrarCat === "Sin categoría" ? "" : fc.dataset.filtrarCat }); return render(); } // Ve sus artículos
+    if (ev.target.closest(".art-check input")) return;                // Las casillas se manejan en "change"
+    const ar = ev.target.closest("[data-art]");                       // Artículo del inventario
+    if (ar) return abrirArticulo(artDe(ar.dataset.art));              // Lo abre
     if (ev.target.closest("[data-wa]")) { aviso("Cuando envíes el mensaje en WhatsApp, marca la casilla de enviado"); return; } // El enlace abre WhatsApp solo
     const cop = ev.target.closest("[data-copiar-mensaje]");           // Copiar el mensaje completo de un grupo
     if (cop) {                                                        // Si se tocó "Copiar mensaje" o "Copiar recordatorio"
@@ -1089,6 +1511,9 @@
     if (ev.target.id === "fp-mes") { S.fpagos.mes = ev.target.value; render(); } // Filtro de movimientos por mes
     if (ev.target.id === "fi-envia") { S.finv.envia = ev.target.value; render(); } // Filtro de invitados por quién envía
     if (ev.target.id === "fi-estado") { S.finv.estado = ev.target.value; render(); } // Filtro de invitados por estado
+    if (["fa-estado", "fa-categoria", "fa-persona"].includes(ev.target.id)) { S.fart[ev.target.id.slice(3)] = ev.target.value; $("#art-contenido").innerHTML = htmlInventario(); } // Filtros del inventario
+    if (ev.target.dataset.entregar) marcarArticulo(ev.target.dataset.entregar, ev.target.checked ? { entregado: true, estado: "En el lugar" } : { entregado: false }); // Casilla "entregado en la Hacienda"
+    if (ev.target.dataset.destinoHecho) marcarArticulo(ev.target.dataset.destinoHecho, { destino_hecho: ev.target.checked }); // Casilla "ya se hizo"
     if (ev.target.dataset.enviado) {                                  // Casilla "enviado"
       const casilla = ev.target, codigo = casilla.dataset.enviado;   // Casilla y grupo
       casilla.disabled = true;                                        // Evita doble clic
@@ -1098,6 +1523,7 @@
     }                                                                 // Fin de la casilla
   });                                                                 // Fin de cambios
   vista.addEventListener("input", (ev) => {                           // Escritura en la vista
+    if (ev.target.id === "fa-texto") { S.fart.texto = ev.target.value; $("#art-contenido").innerHTML = htmlInventario(); return; } // Búsqueda del inventario (no pierde el cursor)
     if (ev.target.id !== "fi-texto") return;                          // Solo la búsqueda de invitados
     S.finv.texto = ev.target.value;                                   // Guarda el texto
     $("#inv-lista").innerHTML = htmlGrupos();                         // Redibuja solo la lista (no pierde el cursor)
@@ -1133,7 +1559,7 @@
     ["#f-texto", "#f-grupo", "#f-responsable", "#f-estado", "#f-semaforo"].forEach((s) => { $(s).value = ""; }); // Vacía los controles
     render();                                                         // Redibuja
   });                                                                 // Fin de limpiar
-  $("#btn-nueva").addEventListener("click", () => abrirModal(null));  // Botón de nueva tarea
+  $("#btn-nueva").addEventListener("click", () => (S.vista === "inventario" ? abrirArticulo(null) : abrirModal(null))); // Botón de nueva tarea (o nuevo artículo)
 
   function llenarSelects() {                                          // Llena listas desplegables con la configuración
     const grupos = Object.values(C.GRUPOS);                           // Nombres de grupos
@@ -1172,6 +1598,7 @@
     await mostrarApp();                                               // Entra
     S.api.escuchar(programarRecarga);                                 // Escucha cambios en tiempo real
     S.api.escucharInvitados(programarRecarga);                        // Y los de invitados (canal aparte)
+    S.api.escucharInventario(programarRecarga);                       // Y los del inventario (canal aparte)
     setInterval(() => { if (document.visibilityState === "visible") cargar(); }, 60000); // Respaldo: recarga cada minuto
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") cargar(); }); // Al volver a la página (p. ej. desbloquear el celular), recarga al instante
   }                                                                   // Fin de entrar

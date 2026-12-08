@@ -260,3 +260,32 @@ table.tabla { width: 100%; border-collapse: collapse; background: var(--papel); 
 .inv-acciones a.btn-primario { color: #fff; }                               /* Texto blanco en el principal */
 .inv-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; } /* Casilla de enviado */
 .inv-check input { width: 18px; height: 18px; accent-color: var(--bosque); } /* Casilla más grande */
+
+/* ===== Inventario de compras ===== */
+.modos-inv { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 6px; } /* Selector de modo */
+.modo-inv { border: 1px solid var(--linea); background: var(--papel); border-radius: 99px; padding: 7px 14px; cursor: pointer; font-family: var(--etiqueta); font-size: 12px; letter-spacing: .04em; color: var(--tinta-suave); } /* Botón de modo */
+.modo-inv.activo { background: var(--bosque); border-color: var(--bosque); color: #fff; } /* Modo activo */
+.art-por-comprar { background: var(--gris-suave); color: var(--tinta-suave); } /* Por comprar */
+.art-comprado { background: var(--dorado-suave); color: #6e5424; }          /* Comprado (aún no llega) */
+.art-recibido { background: var(--azul-suave); color: var(--azul); }        /* Recibido */
+.art-en-el-lugar { background: var(--salvia); color: #fff; }                /* Ya en la Hacienda */
+.art-devuelto { background: #f1dedb; color: var(--rojo); text-decoration: line-through; } /* Devuelto */
+.tabla td.sobre { color: var(--rojo); font-weight: 600; }                   /* Nos pasamos del presupuesto */
+.tabla td.bajo { color: var(--bosque); font-weight: 600; }                  /* Vamos por debajo */
+.tabla-presupuesto tbody tr { cursor: pointer; }                            /* Fila clicable: ver artículos */
+.barra-sola { margin: 0 0 8px; }                                            /* Barra de avance suelta */
+.art-check { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--papel); border: 1px solid var(--linea); border-radius: 8px; margin-bottom: 6px; } /* Renglón con casilla */
+.art-check input { width: 22px; height: 22px; flex: 0 0 auto; accent-color: var(--bosque); cursor: pointer; } /* Casilla grande para el dedo */
+.art-check-vacio { width: 22px; flex: 0 0 auto; }                           /* Espacio cuando no hay casilla */
+.art-check .texto { flex: 1 1 auto; min-width: 0; cursor: pointer; }        /* Texto clicable */
+.art-check.hecho .texto b { text-decoration: line-through; color: var(--tinta-suave); } /* Tachado si ya está */
+.bloque-art { display: grid; gap: 8px; border-top: 1px dashed var(--linea); padding-top: 10px; } /* Bloques Hacienda y después */
+.art-sub-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; align-items: end; } /* Campos internos en dos columnas */
+.art-sub-campos[hidden] { display: none; }                                  /* Oculto de verdad */
+.art-sub-campos .ancho { grid-column: 1 / -1; }                             /* Ocupa toda la fila */
+@media (max-width: 760px) {
+  .art-sub-campos { grid-template-columns: 1fr; }                           /* Una columna en celular */
+  .inv-filtros .filtro { flex: 1 1 45%; }                                   /* Filtros de dos en dos */
+}
+.modal-cuerpo label.inv-check { display: flex; align-items: center; gap: 8px; font-family: var(--texto); font-size: 14px; letter-spacing: 0; color: var(--tinta); } /* Casillas del artículo como texto normal */
+.modal-cuerpo label.inv-check input { width: 20px; height: 20px; flex: 0 0 auto; padding: 0; } /* Casilla de buen tamaño */

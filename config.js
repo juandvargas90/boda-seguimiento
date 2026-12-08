@@ -10,6 +10,10 @@ window.CONFIG = {                                         // Objeto global que l
   PAGADORES: ["Juan", "Ana", "Ambos", "Familia de Juan", "Familia de Ana"], // Quién puede pagar (además, "Otra persona" con nombre libre)
   MEDIOS: ["Transferencia", "Efectivo", "Tarjeta", "Otro"],       // Medios de pago
   ESTADOS: ["No iniciado", "En proceso", "Terminado"],         // Estados posibles, en el orden del tablero
+  ESTADOS_INVENTARIO: ["Por comprar", "Comprado", "Recibido", "En el lugar", "Devuelto"], // Estados de los artículos del inventario
+  PERSONAS_INVENTARIO: ["Juan", "Ana", "Familia de Juan", "Familia de Ana", "Monte Carlo"], // Sugerencias para quién compra, guarda o lleva
+  DIAS_LLEVAR: [["2027-01-29", "Viernes 29 de enero"], ["2027-01-30", "Sábado 30 de enero"]], // Días para llevar cosas a la Hacienda
+  DESTINOS: ["Vuelve a casa", "Se devuelve", "Se vende", "Recuerdo", "Se queda o se desecha"], // Qué pasa con cada artículo después de la boda
   GRUPOS: {                                               // Grupos de tareas: la letra es el prefijo del código
     A: "Vestuario y arreglo – Ana",                       // Grupo A
     B: "Vestuario y arreglo – Juan",                      // Grupo B
