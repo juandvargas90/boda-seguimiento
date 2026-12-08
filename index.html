@@ -304,7 +304,9 @@
         <!-- Nombre del artículo -->
         <label class="ancho">Artículo<input name="nombre" required maxlength="160" placeholder="Ej.: Lazos para sillas"></label>
         <!-- Cantidad -->
-        <label>Cantidad<input name="cantidad" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+        <label>Cantidad que tenemos<input name="cantidad" type="number" inputmode="numeric" min="0" step="1" value="1"></label>
+        <!-- Meta: cuántas se necesitan en total -->
+        <label>Meta (cuántas necesitamos)<input name="meta" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej.: 150"></label>
         <!-- Estado -->
         <label>Estado<select name="estado"></select></label>
         <!-- Categoría (los mismos grupos de las tareas) -->
@@ -394,6 +396,6 @@
   <!-- Datos iniciales para el modo demostración -->
   <script src="datos-iniciales.js?v=14"></script>
   <!-- Lógica de la aplicación -->
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

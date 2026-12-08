@@ -11,7 +11,8 @@
 create table if not exists public.inventario (                        -- Crea la tabla si no existe
   id              bigint generated always as identity primary key,    -- Identificador automático
   nombre          text not null check (char_length(nombre) between 1 and 160), -- Qué es (ej.: Lazos para sillas)
-  cantidad        int not null default 1 check (cantidad > 0),         -- Cuántas unidades
+  cantidad        int not null default 1 check (cantidad >= 0),         -- Cuántas unidades tenemos
+  meta            int check (meta > 0),                                -- Cuántas necesitamos en total (vacío = sin meta)
   categoria       text,                                                -- Grupo de la boda (los mismos 10 grupos de las tareas)
   tarea_id        bigint references public.tareas (id) on delete set null, -- Tarea relacionada (si se borra la tarea, el artículo queda suelto)
   estado          text not null default 'Por comprar'                  -- En qué va el artículo

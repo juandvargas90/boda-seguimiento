@@ -23,7 +23,7 @@
     inv: { grupos: [], personas: [], canciones: [], error: null },    // Invitados, confirmaciones y canciones
     finv: { envia: "", estado: "", texto: "" },                       // Filtros de la vista de invitados
     art: { items: [], error: null },                                  // Artículos del inventario de compras
-    fart: { modo: "articulos", texto: "", estado: "", categoria: "", persona: "" } // Modo y filtros del inventario
+    fart: { modo: "articulos", texto: "", estado: "", categoria: "", persona: "", meta: "" } // Modo y filtros del inventario
   };                                                                  // Fin del estado
   const CAMPOS = ["codigo", "grupo", "categoria", "tarea", "responsable", "lider", "prioridad", "fecha_limite", "estado", // Campos editables…
     "proveedor", "valor_total", "fecha_proximo_pago", "proximo_paso", "depende_de", "observaciones", "checklist"]; // …que se envían a la base de datos
@@ -31,10 +31,10 @@
     prioridad: "prioridad", fecha_limite: "fecha límite", estado: "estado", proveedor: "proveedor", valor_total: "valor total", // …para describir…
     valor_abonado: "abono", fecha_proximo_pago: "próximo pago", proximo_paso: "próximo paso", depende_de: "dependencias",     // …los cambios…
     observaciones: "observaciones", codigo: "código", checklist: "checklist", adjuntos: "fotos y archivos", // …de tareas…
-    nombre: "nombre", cantidad: "cantidad", tarea_id: "tarea", fecha_compra: "fecha de compra", valor_estimado: "presupuesto", valor_real: "precio", // …y de artículos
+    nombre: "nombre", cantidad: "cantidad", meta: "meta", tarea_id: "tarea", fecha_compra: "fecha de compra", valor_estimado: "presupuesto", valor_real: "precio", // …y de artículos
     comprado_por: "quién lo compró", guarda: "quién lo guarda", llevar: "llevar a la Hacienda", lleva: "quién lo lleva", dia_llevar: "día", entregado: "entregado", // …del inventario…
     destino: "después de la boda", destino_hecho: "destino listo", notas: "notas" };                                                                         // …en el historial                                                                        // …en el historial
-  const CAMPOS_ART = ["nombre", "cantidad", "categoria", "tarea_id", "estado", "proveedor", "fecha_compra", "valor_estimado", "valor_real", // Campos editables del artículo…
+  const CAMPOS_ART = ["nombre", "cantidad", "meta", "categoria", "tarea_id", "estado", "proveedor", "fecha_compra", "valor_estimado", "valor_real", // Campos editables del artículo…
     "comprado_por", "guarda", "llevar", "lleva", "dia_llevar", "entregado", "destino", "destino_hecho", "notas"]; // …que se envían a la base de datos
   const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]; // Meses abreviados
 
@@ -118,7 +118,7 @@
     if (!Array.isArray(arts)) {                                       // Si no hay, crea unos de ejemplo
       const idDe = (c) => (datos.find((t) => t.codigo === c) || {}).id || null; // Id de una tarea por código
       arts = [                                                        // Ejemplos
-        { id: 1, nombre: "Lazos para sillas", cantidad: 120, categoria: "Recepción y ambientación", tarea_id: idDe("F-01"), estado: "Recibido", proveedor: "Tienda de telas", fecha_compra: "2026-11-20", valor_estimado: 300000, valor_real: 276000, comprado_por: "Ana", guarda: "Ana", llevar: true, lleva: "Juan", dia_llevar: "2027-01-29", entregado: false, destino: "Se vende", destino_hecho: false, notas: "Color salvia", adjuntos: [] },
+        { id: 1, nombre: "Lazos para sillas", cantidad: 120, meta: 150, categoria: "Recepción y ambientación", tarea_id: idDe("F-01"), estado: "Recibido", proveedor: "Tienda de telas", fecha_compra: "2026-11-20", valor_estimado: 300000, valor_real: 276000, comprado_por: "Ana", guarda: "Ana", llevar: true, lleva: "Juan", dia_llevar: "2027-01-29", entregado: false, destino: "Se vende", destino_hecho: false, notas: "Color salvia", adjuntos: [] },
         { id: 2, nombre: "Libro de firmas", cantidad: 1, categoria: "Recepción y ambientación", tarea_id: null, estado: "Comprado", proveedor: "Papelería", fecha_compra: "2026-12-01", valor_estimado: 80000, valor_real: 95000, comprado_por: "Juan", guarda: "Juan", llevar: true, lleva: "Juan", dia_llevar: "2027-01-30", entregado: false, destino: "Recuerdo", destino_hecho: false, notas: null, adjuntos: [] },
         { id: 3, nombre: "Gemelos", cantidad: 1, categoria: "Vestuario y arreglo – Juan", tarea_id: null, estado: "Por comprar", proveedor: null, fecha_compra: null, valor_estimado: 150000, valor_real: null, comprado_por: null, guarda: null, llevar: false, lleva: null, dia_llevar: null, entregado: false, destino: null, destino_hecho: false, notas: null, adjuntos: [] }
       ];                                                              // Fin de ejemplos
@@ -662,6 +662,13 @@
   const sumar = (l, k) => l.reduce((s, a) => s + Number(a[k] || 0), 0); // Suma un campo de dinero
   const nombreDia = (f) => { const d = C.DIAS_LLEVAR.find(([v]) => v === f); return d ? d[1] : (f ? fmtFecha(f) : "Día por definir"); }; // "Viernes 29 de enero"
   const personasInv = () => [...new Set(C.PERSONAS_INVENTARIO.concat(S.art.items.flatMap((a) => [a.comprado_por, a.guarda, a.lleva])).filter(Boolean))]; // Personas conocidas
+  const faltanDe = (a) => (a.meta ? Math.max(0, Number(a.meta) - Number(a.cantidad || 0)) : 0); // Unidades que faltan para la meta
+  const cantTexto = (a) => (a.meta ? `${a.cantidad}/${a.meta}` : String(a.cantidad)); // "120/150" o "120"
+  function chipMeta(a) {                                              // Etiqueta de avance contra la meta
+    if (!a.meta) return "";                                           // Sin meta, sin etiqueta
+    const f = faltanDe(a);                                            // Lo que falta
+    return f ? `<span class="chip proxima" title="Faltan para la meta">faltan ${f}</span>` : `<span class="chip terminado" title="Meta cumplida">✓ meta</span>`; // Ámbar si falta, verde si se cumplió
+  }                                                                   // Fin de chipMeta
   function chipInventario(t) {                                        // Etiqueta "🛍 2/3" en tareas con artículos
     const l = activosArt(artsDe(t.id));                               // Artículos vigentes de la tarea
     if (!l.length) return "";                                         // Sin artículos, sin etiqueta
@@ -674,6 +681,7 @@
     return S.art.items.filter((a) =>                                  // Filtra
       (!f.estado || a.estado === f.estado) &&                         // Por estado
       (!f.categoria || (a.categoria || "") === f.categoria) &&         // Por categoría
+      (!f.meta || (f.meta === "incompletos" ? faltanDe(a) > 0 : a.meta && !faltanDe(a))) && // Por meta (incompletos o cumplidos)
       (!f.persona || [a.comprado_por, a.guarda, a.lleva].includes(f.persona)) && // Por persona (compró, guarda o lleva)
       (!q || [a.nombre, a.proveedor, a.notas, a.categoria, a.comprado_por, a.guarda, a.lleva, (tareaDe(a.tarea_id) || {}).codigo] // Campos donde buscar
         .some((v) => String(v || "").toLowerCase().includes(q))))     // Coincide en alguno
@@ -691,6 +699,7 @@
       `<div class="kpi"><b>${A.length}</b><span>Artículos</span></div>` + // Total
       `<div class="kpi ok"><b style="font-size:26px">${fmtCOP(sumar(A, "valor_real"))}</b><span>Gastado</span></div>` + // Gastado
       `<div class="kpi proximo"><b>${porComprar + porRecibir}</b><span>Faltan por recibir (${porComprar} sin comprar)</span></div>` + // Pendientes
+      `<div class="kpi alerta" data-filtrar-meta title="Ver los artículos a los que les falta cantidad" style="cursor:pointer"><b>${sumar(A.map((a) => ({ f: faltanDe(a) })), "f")}</b><span>Unidades por conseguir (${A.filter((a) => faltanDe(a) > 0).length} artículos bajo la meta)</span></div>` + // Faltante contra la meta
       `<div class="kpi"><b>${entregados}/${llevar.length}</b><span>Entregados en la Hacienda</span></div></div>`; // Hacienda
     const modos = [["articulos", "Artículos"], ["presupuesto", "Presupuesto"], ["hacienda", `Llevar a la Hacienda${llevar.length ? ` (${llevar.length})` : ""}`], ["despues", "Después de la boda"]]; // Modos de la vista
     h += `<div class="modos-inv" role="tablist">${modos.map(([v, t]) => `<button class="modo-inv${f.modo === v ? " activo" : ""}" data-modo-inv="${v}">${esc(t)}</button>`).join("")}</div>`; // Selector de modo
@@ -701,6 +710,7 @@
         `<label class="filtro"><span>Estado</span>${sel("fa-estado", f.estado, C.ESTADOS_INVENTARIO, "Todos")}</label>` + // Estado
         `<label class="filtro"><span>Categoría</span>${sel("fa-categoria", f.categoria, Object.values(C.GRUPOS), "Todas")}</label>` + // Categoría
         `<label class="filtro"><span>Persona</span>${sel("fa-persona", f.persona, personasInv(), "Todas")}</label>` + // Quién compró, guarda o lleva
+        `<label class="filtro"><span>Meta</span><select id="fa-meta">${[["", "Todos"], ["incompletos", "Les falta cantidad"], ["cumplidos", "Meta cumplida"]].map(([v, t]) => `<option value="${v}"${f.meta === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>` + // Avance contra la meta
         `<button class="btn-link" id="fa-limpiar">Limpiar</button><button class="btn" id="btn-csv-inventario">Descargar (Excel)</button></div>`; // Limpiar y descargar
     }                                                                 // Fin de filtros
     h += `<div id="art-contenido">${htmlInventario()}</div>`;         // Contenido del modo
@@ -720,10 +730,10 @@
       const G = L.filter((a) => (a.categoria || "") === c || (c === "" && a.categoria && !cats.includes(a.categoria))); // Artículos de la categoría
       if (!G.length) return;                                          // Omite vacías
       h += `<div class="grupo-bloque"><h3>${esc(c || "Sin categoría")}<small>${G.length} · ${fmtCOP(sumar(activosArt(G), "valor_real"))}</small></h3>`; // Título con total
-      h += `<table class="tabla"><thead><tr><th>Artículo</th><th class="num">Cant.</th><th>Estado</th><th class="num">Precio</th><th>Lo guarda</th><th>Tarea</th></tr></thead><tbody>`; // Encabezados
+      h += `<table class="tabla"><thead><tr><th>Artículo</th><th class="num">Cantidad / meta</th><th>Estado</th><th class="num">Precio</th><th>Lo guarda</th><th>Tarea</th></tr></thead><tbody>`; // Encabezados
       h += G.map((a) => { const t = tareaDe(a.tarea_id); const n = adjuntosDe(a).length; return `<tr data-art="${a.id}">` + // Fila clicable
         `<td><b>${esc(a.nombre)}</b><span class="sub">${[a.proveedor, a.fecha_compra ? fmtFecha(a.fecha_compra) : "", a.llevar ? "🚚 Hacienda" : "", n ? "📎 " + n : ""].filter(Boolean).map(esc).join(" · ")}</span></td>` + // Nombre y detalles
-        `<td data-l="Cantidad" class="num">${esc(a.cantidad)}</td><td data-l="Estado">${chipArt(a.estado)}</td>` + // Cantidad y estado
+        `<td data-l="Cantidad" class="num">${esc(cantTexto(a))}${a.meta ? `<span class="sub">${chipMeta(a)}</span>` : ""}</td><td data-l="Estado">${chipArt(a.estado)}</td>` + // Cantidad y estado
         `<td data-l="Precio" class="num">${fmtCOP(a.valor_real)}${a.valor_estimado ? `<span class="sub">presup. ${fmtCOP(a.valor_estimado)}</span>` : ""}</td>` + // Precio y presupuesto
         `<td data-l="Lo guarda">${esc(a.guarda || "—")}</td><td data-l="Tarea">${t ? `<span class="codigo">${esc(t.codigo)}</span>` : "—"}</td></tr>`; }).join(""); // Quién guarda y tarea
       h += `</tbody></table></div>`;                                  // Cierra la tabla
@@ -754,7 +764,7 @@
   function filaCheck(a, attr, marcado, detalle) {                     // Renglón con casilla (Hacienda y después de la boda)
     return `<div class="art-check${marcado ? " hecho" : ""}">` +       // Contenedor
       (attr ? `<input type="checkbox" ${attr}="${a.id}" ${marcado ? "checked" : ""} aria-label="Marcar ${esc(a.nombre)}">` : `<span class="art-check-vacio"></span>`) + // Casilla (o espacio)
-      `<div class="texto" data-art="${a.id}"><b>${esc(a.nombre)}</b>${a.cantidad > 1 ? ` ×${esc(a.cantidad)}` : ""}<span class="sub">${detalle}</span></div>${chipArt(a.estado)}</div>`; // Nombre, detalle y estado
+      `<div class="texto" data-art="${a.id}"><b>${esc(a.nombre)}</b>${a.cantidad > 1 || a.meta ? ` ×${esc(cantTexto(a))}` : ""} ${chipMeta(a)}<span class="sub">${detalle}</span></div>${chipArt(a.estado)}</div>`; // Nombre, detalle y estado
   }                                                                   // Fin de filaCheck
 
   function htmlHacienda() {                                           // Checklist de lo que se lleva a la Hacienda
@@ -791,8 +801,8 @@
   }                                                                   // Fin de htmlDespues
 
   function descargarCSVInventario() {                                 // Descarga los artículos filtrados para Excel
-    const filas = [["articulo", "cantidad", "categoria", "estado", "tarea", "proveedor", "fecha_compra", "presupuesto", "precio", "compro", "guarda", "llevar_hacienda", "lleva", "dia", "entregado", "despues", "despues_hecho", "notas", "adjuntos"]]; // Encabezado
-    artFiltrados().forEach((a) => filas.push([a.nombre, a.cantidad, a.categoria, a.estado, (tareaDe(a.tarea_id) || {}).codigo, a.proveedor, a.fecha_compra, a.valor_estimado, a.valor_real, a.comprado_por, a.guarda, a.llevar ? "sí" : "", a.lleva, a.dia_llevar, a.entregado ? "sí" : "", a.destino, a.destino_hecho ? "sí" : "", a.notas, adjuntosDe(a).length || ""])); // Filas
+    const filas = [["articulo", "cantidad", "meta", "faltan", "categoria", "estado", "tarea", "proveedor", "fecha_compra", "presupuesto", "precio", "compro", "guarda", "llevar_hacienda", "lleva", "dia", "entregado", "despues", "despues_hecho", "notas", "adjuntos"]]; // Encabezado
+    artFiltrados().forEach((a) => filas.push([a.nombre, a.cantidad, a.meta, a.meta ? faltanDe(a) : "", a.categoria, a.estado, (tareaDe(a.tarea_id) || {}).codigo, a.proveedor, a.fecha_compra, a.valor_estimado, a.valor_real, a.comprado_por, a.guarda, a.llevar ? "sí" : "", a.lleva, a.dia_llevar, a.entregado ? "sí" : "", a.destino, a.destino_hecho ? "sí" : "", a.notas, adjuntosDe(a).length || ""])); // Filas
     descargarArchivo("boda_inventario", filas);                       // Descarga
   }                                                                   // Fin de descargarCSVInventario
 
@@ -1164,7 +1174,7 @@
     $("#art-tarea-nota").textContent = !t ? "Guarda la tarea primero para poder agregar artículos." : S.art.error ? "Falta crear la tabla del inventario en Supabase." : ""; // Explica por qué no se puede
     $("#art-tarea-estado").textContent = act.length ? `${r} de ${act.length} recibidos` : ""; // Avance
     $("#art-tarea-lista").innerHTML = l.map((a) =>                    // Un renglón por artículo
-      `<div class="pago-fila" data-art-tarea="${a.id}"><b>${esc(a.nombre)}</b>${a.cantidad > 1 ? `<span>×${esc(a.cantidad)}</span>` : ""}${chipArt(a.estado)}` + // Nombre, cantidad y estado
+      `<div class="pago-fila" data-art-tarea="${a.id}"><b>${esc(a.nombre)}</b>${a.cantidad > 1 || a.meta ? `<span>×${esc(cantTexto(a))}</span>` : ""}${chipArt(a.estado)}${chipMeta(a)}` + // Nombre, cantidad y estado
       `<span class="sub">${[a.valor_real ? fmtCOP(a.valor_real) : "", a.guarda ? "guarda " + a.guarda : ""].filter(Boolean).map(esc).join(" · ")}</span></div>` // Precio y quién guarda
     ).join("");                                                       // Une los renglones
   }                                                                   // Fin de dibujarArticulosTarea
@@ -1280,7 +1290,8 @@
     const el = formArt.elements;                                      // Atajo
     const a = { ...(artEditando || {}) };                             // Parte del original (o vacío)
     CAMPOS_ART.forEach((k) => { const c = el[k]; if (!c) return; a[k] = c.type === "checkbox" ? c.checked : vacioANulo(c.value.trim()); }); // Lee cada campo
-    a.cantidad = Math.max(1, parseInt(el.cantidad.value, 10) || 1);   // Cantidad entera, mínimo 1
+    a.cantidad = Math.max(0, parseInt(el.cantidad.value, 10) || 0);   // Cantidad entera (puede ser 0 si aún no tenemos ninguna)
+    a.meta = parseInt(el.meta.value, 10) > 0 ? parseInt(el.meta.value, 10) : null; // Meta entera (vacía = sin meta)
     a.valor_estimado = aPesos(el.valor_estimado.value);               // Presupuesto en pesos
     a.valor_real = aPesos(el.valor_real.value);                       // Precio en pesos
     a.tarea_id = el.tarea_id.value ? Number(el.tarea_id.value) : null; // Tarea (número o vacío)
@@ -1468,7 +1479,8 @@
     if (ev.target.closest("#btn-csv-inventario")) return descargarCSVInventario(); // Descargar inventario
     const modo = ev.target.closest("[data-modo-inv]");               // Selector de modo del inventario
     if (modo) { S.fart.modo = modo.dataset.modoInv; return render(); } // Cambia de modo
-    if (ev.target.closest("#fa-limpiar")) { Object.assign(S.fart, { texto: "", estado: "", categoria: "", persona: "" }); return render(); } // Limpia filtros del inventario
+    if (ev.target.closest("[data-filtrar-meta]")) { Object.assign(S.fart, { modo: "articulos", meta: "incompletos" }); return render(); } // Ver los que les falta cantidad
+    if (ev.target.closest("#fa-limpiar")) { Object.assign(S.fart, { texto: "", estado: "", categoria: "", persona: "", meta: "" }); return render(); } // Limpia filtros del inventario
     if (ev.target.closest("[data-ir-presupuesto-inv]")) { ev.preventDefault(); S.fart.modo = "presupuesto"; return irA("inventario"); } // Desde Pagos al presupuesto del inventario
     const fc = ev.target.closest("[data-filtrar-cat]");              // Fila de categoría en el presupuesto
     if (fc) { Object.assign(S.fart, { modo: "articulos", categoria: fc.dataset.filtrarCat === "Sin categoría" ? "" : fc.dataset.filtrarCat }); return render(); } // Ve sus artículos
@@ -1511,7 +1523,7 @@
     if (ev.target.id === "fp-mes") { S.fpagos.mes = ev.target.value; render(); } // Filtro de movimientos por mes
     if (ev.target.id === "fi-envia") { S.finv.envia = ev.target.value; render(); } // Filtro de invitados por quién envía
     if (ev.target.id === "fi-estado") { S.finv.estado = ev.target.value; render(); } // Filtro de invitados por estado
-    if (["fa-estado", "fa-categoria", "fa-persona"].includes(ev.target.id)) { S.fart[ev.target.id.slice(3)] = ev.target.value; $("#art-contenido").innerHTML = htmlInventario(); } // Filtros del inventario
+    if (["fa-estado", "fa-categoria", "fa-persona", "fa-meta"].includes(ev.target.id)) { S.fart[ev.target.id.slice(3)] = ev.target.value; $("#art-contenido").innerHTML = htmlInventario(); } // Filtros del inventario
     if (ev.target.dataset.entregar) marcarArticulo(ev.target.dataset.entregar, ev.target.checked ? { entregado: true, estado: "En el lugar" } : { entregado: false }); // Casilla "entregado en la Hacienda"
     if (ev.target.dataset.destinoHecho) marcarArticulo(ev.target.dataset.destinoHecho, { destino_hecho: ev.target.checked }); // Casilla "ya se hizo"
     if (ev.target.dataset.enviado) {                                  // Casilla "enviado"
